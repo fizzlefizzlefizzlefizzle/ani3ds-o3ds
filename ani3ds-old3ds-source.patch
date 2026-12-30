@@ -243,6 +243,28 @@ index 782494f..66996bd 100644
      u32 *socbuf = memalign(0x1000, soc_size);
      Result rc = socbuf ? socInit(socbuf, soc_size) : -1;
      if (R_FAILED(rc)) {
+diff --git a/src/panel.c b/src/panel.c
+index f94006e..65c38db 100644
+--- a/src/panel.c
++++ b/src/panel.c
+@@ -7,6 +7,7 @@
+ #include "panel.h"
+ #include "letter.h"
+ #include "overlay.h"
++extern int g_old3ds;
+ 
+ #define COLOR(c) (u16)((((c) >> 8) & 0xf800) | (((c) >> 5) & 0x7e0) | (((c) >> 3) & 31))
+ #define BG COLOR(0x10111f)
+@@ -176,7 +177,8 @@ void panel_draw(const vp_state *s)
+     snprintf(b, sizeof b, "Ep %s  /  %s", panel.episode, !strcmp(g_mode,"dub") ? "Dub" : "Sub");
+     text(15, 33, 99, 13, LILAC, b);
+     if (s->height) {
+-        snprintf(b, sizeof b, "%dp   %d fps   %ds buffer", s->height, s->fps_drawn, (int)s->buffered);
++        if (g_old3ds) snprintf(b, sizeof b, "%dp %dfps %ds %dKB/s", s->height, s->fps_new, (int)s->buffered, (int)(s->net_kbps / 8));
++        else snprintf(b, sizeof b, "%dp   %d fps   %ds buffer", s->height, s->fps_drawn, (int)s->buffered);
+         text(305-width(b,13), 33, 150, 13, DIM, b);
+     }
+     double preview = panel.drag.dragging ? panel.drag.target : s->seek_to;
 diff --git a/src/quality.h b/src/quality.h
 index d6ed6f4..519ce04 100644
 --- a/src/quality.h
@@ -293,10 +315,10 @@ index 5e9cd43..8acd59e 100644
  #endif
 diff --git a/vp/swdec.c b/vp/swdec.c
 new file mode 100644
-index 0000000..8fd9314
+index 0000000..b84122c
 --- /dev/null
 +++ b/vp/swdec.c
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,194 @@
 +/* see swdec.h */
 +#include <stdlib.h>
 +#include <string.h>
@@ -373,6 +395,16 @@ index 0000000..8fd9314
 +    return rc;
 +}
 +
++static int g_share;
++void swdec_share(int percent)
++{
++    if (percent == g_share) return;
++    Result r = APT_SetAppCpuTimeLimit(percent);
++    if (R_FAILED(r)) vp_log("core 1 time limit %d refused %08lx", percent, (unsigned long)r);
++    else if (vp_debug) vp_log("core 1 share %d%%", percent);
++    g_share = percent;
++}
++
 +int swdec_open(swdec *d, const AVCodecParameters *par, AVRational tb, s32 main_prio)
 +{
 +    memset(d, 0, sizeof *d);
@@ -391,9 +423,9 @@ index 0000000..8fd9314
 +        d->ctx->flags2 |= AV_CODEC_FLAG2_FAST;
 +        d->ctx->skip_loop_filter = AVDISCARD_NONKEY;   /* about a quarter of the decoding time */
 +    }
-+    Result r = APT_SetAppCpuTimeLimit(SW_SYSCORE_PERCENT);
-+    if (R_FAILED(r)) r = APT_SetAppCpuTimeLimit(30);
-+    if (R_FAILED(r)) vp_log("core 1 time limit refused %08lx", (unsigned long)r);
++    Result r;
++    g_share = 0;
++    swdec_share(SW_SHARE_LOW);
 +    g_prio = main_prio;
 +    g_spread = 1;
 +    int rc = avcodec_open2(d->ctx, codec, NULL);
@@ -483,10 +515,10 @@ index 0000000..8fd9314
 +}
 diff --git a/vp/swdec.h b/vp/swdec.h
 new file mode 100644
-index 0000000..5841a01
+index 0000000..3c3f827
 --- /dev/null
 +++ b/vp/swdec.h
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,30 @@
 +/* Software H.264 for the Old 3DS, which has no MVD: ffmpeg on both ARM11 cores
 + * (frame threads), then the Y2R hardware turns the picture into RGB565. */
 +#ifndef ANI3DS_SWDEC_H
@@ -496,7 +528,12 @@ index 0000000..5841a01
 +
 +#define SW_MAX_W 1024           /* Y2R line limit, and one texture */
 +#define SW_MAX_H 480
-+#define SW_SYSCORE_PERCENT 70   /* the rest of core 1 belongs to the system (Wi-Fi, input) */
++/* Core 1 also runs the system's Wi-Fi and socket modules: whatever the decoder takes there, the
++ * download loses. Take little until a cushion of video is in memory, more while it lasts. */
++#define SW_SHARE_LOW 30
++#define SW_SHARE_HIGH 70
++#define SW_START_AHEAD 8.0      /* seconds of video to have before starting */
++#define SW_RESUME_AHEAD 6.0     /* and before going on after running dry */
 +
 +typedef struct {
 +    AVCodecContext *ctx;
@@ -507,12 +544,13 @@ index 0000000..5841a01
 +} swdec;
 +
 +int  swdec_open(swdec *d, const AVCodecParameters *par, AVRational tb, s32 main_prio);
++void swdec_share(int percent);  /* of core 1; cheap when unchanged */
 +void swdec_close(swdec *d);
 +/* pw x ph (multiples of 16) pixels of f into dst (linear RGB565); 0 = ok */
 +int  swdec_convert(swdec *d, const AVFrame *f, u16 *dst, int pw, int ph);
 +#endif
 diff --git a/vp/vp.c b/vp/vp.c
-index 56d12bd..5c88d0d 100644
+index 56d12bd..5257d4e 100644
 --- a/vp/vp.c
 +++ b/vp/vp.c
 @@ -28,6 +28,7 @@
@@ -762,7 +800,7 @@ index 56d12bd..5c88d0d 100644
          c->cap_ahead = budget / 4 * 3;
          c->cap_past = budget - c->cap_ahead;
          vp_log("memory: heap %lu/%lu KB free, linear %lu KB free -> buffer %lu KB ahead, %lu KB behind",
-@@ -2031,14 +2135,12 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2031,19 +2135,19 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          c->stex_ok = 1;
      }
  
@@ -780,7 +818,14 @@ index 56d12bd..5c88d0d 100644
          if (!taud) taud = threadCreate(audio_thread, c, 64 * 1024, prio - 2, -2, false);
      } else c->audio_parked = 1;
      if (!treader || !tdec || (c->aidx >= 0 && !taud)) { snprintf(err, errlen, "cannot start threads"); goto stop; }
-@@ -2070,7 +2172,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+ 
+     int paused = 0, started = 0, lid_closed = 0;
++    double sw_need = SW_START_AHEAD;    /* Old 3DS: video to have in memory before (re)starting */
++    u64 sw_wait_t = 0, sw_share_t = 0;
+     int sync_hold = 0;
+     u64 last_picture_time = 0;
+     double last_video_pts = NAN;
+@@ -2070,7 +2174,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          int failure = state_load(&c->fatal);
          if (failure) {
              snprintf(err, errlen, "%s", failure == MVD_STALLED ? "hardware video decoder stayed busy" :
@@ -789,7 +834,47 @@ index 56d12bd..5c88d0d 100644
              break;
          }
          u64 it0 = svcGetSystemTick();
-@@ -2297,8 +2399,9 @@ video_progress:
+@@ -2168,8 +2272,38 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+         if (c->ndsp_ok) audio = audio_position(c);
+         int aready = c->aidx < 0 || state_load(&c->audio_done) ||
+                      audio_prebuffer_ready(audio.free_slots, audio.ahead);
+-        if (!started && vready && aready && !paused) {
++        int nready = 1;
++        if (c->sw) {
++            LightLock_Lock(&c->lock);
++            size_t held = c->vq.bytes + c->aq.bytes, cap = c->cap_ahead;
++            LightLock_Unlock(&c->lock);
++            double span = pq_span(c, &c->vq, c->vtb);
++            int whole = state_load(&c->reader_eof) || held > cap / 4 * 3;
++            /* ran dry: collect a cushion again instead of stuttering on from hand to mouth */
++            if (started && !paused && !lid_closed && !sync_hold && !whole && c->aidx >= 0 &&
++                !audio.pending && !state_load(&c->audio_done)) {
++                started = 0;
++                sw_need = SW_RESUME_AHEAD;
++                if (c->ndsp_ok) ndspChnSetPaused(AUD_CH, true);
++                last_status = 0;
++                vp_log("ran dry at %.1fs, buffering", shown_pts);
++            }
++            if (!started && !paused && !lid_closed) {
++                if (!sw_wait_t) sw_wait_t = osGetTime();
++                nready = whole || span >= sw_need || osGetTime() - sw_wait_t > 30000;
++            } else sw_wait_t = 0;
++            if (osGetTime() - sw_share_t >= 250) {
++                static int high;
++                sw_share_t = osGetTime();
++                if (!started) high = 0;
++                else if (whole || span > 7.0) high = 1;
++                else if (span < 3.5) high = 0;
++                swdec_share(high ? SW_SHARE_HIGH : SW_SHARE_LOW);
++            }
++        }
++        if (!started && vready && aready && nready && !paused) {
+             started = 1;
++            sw_need = SW_RESUME_AHEAD;
+             late_set(c, 0); /* decoder-owned catch-up flags were reset while parked */
+             if (c->ndsp_ok) ndspChnSetPaused(AUD_CH, false);
+             wall0 = osGetTime();
+@@ -2297,8 +2431,9 @@ video_progress:
                  }
                  if (c->ndsp_ok && !audio_tail) {
                      int hold = (sync_hold || !buffering) &&
@@ -801,3 +886,12 @@ index 56d12bd..5c88d0d 100644
                      if (hold != sync_hold) {
                          sync_hold = hold;
                          ndspChnSetPaused(AUD_CH, sync_hold);
+@@ -2404,7 +2539,7 @@ video_progress:
+             c->fps_dec = (int)((state_load(&c->frames_out) - c->fc_dec0) * k + 0.5);
+             c->fc_drawn = c->fc_new = 0; c->fc_dec0 = state_load(&c->frames_out); c->fps_t = now;
+         }
+-        if (g_ui && g_ui->status && now - last_status >= 250) {
++        if (g_ui && g_ui->status && now - last_status >= (c->sw ? 600 : 250)) {
+             vp_state s = { shown_pts, duration, pq_span(c, &c->vq, c->vtb), buffering || sync_hold, paused,
+                            c->vpar ? c->vpar->width : 0, c->vpar ? c->vpar->height : 0, vcodec, kbps };
+             s.fps_drawn = c->fps_drawn; s.fps_new = c->fps_new; s.fps_dec = c->fps_dec;
