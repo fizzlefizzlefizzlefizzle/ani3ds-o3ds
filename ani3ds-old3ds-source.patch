@@ -60,10 +60,40 @@ index 3ea0314..669d2b0 100755
    --enable-avformat --enable-avcodec --enable-swresample --disable-avfilter \
    --enable-demuxer=hls,mpegts,mov,aac,mp3,flv,mpegtsraw \
 diff --git a/src/gui.c b/src/gui.c
-index a9719c3..01c2894 100644
+index a9719c3..e1d6dc8 100644
 --- a/src/gui.c
 +++ b/src/gui.c
-@@ -939,6 +939,7 @@ static void update_cancel(void)
+@@ -30,18 +30,19 @@
+ int g_gui;
+ 
+ /* ------------------------------------------------------------ look (miruro's dark theme, "iris" accent) */
+-#define C_BG     0x0b0b10
+-#define C_PANEL  0x17171f
+-#define C_PANEL2 0x24242f
+-#define C_LINE   0x2e2e3c
+-#define C_TEXT   0xf2f2f7
+-#define C_SUB    0xadadbd
+-#define C_DIM    0x70707f
+-#define C_ACC    0x8b7cf8
+-#define C_ACCD   0x4a3fa6
++#define C_BG     0x7a2553
++#define C_PANEL  0x933667
++#define C_PANEL2 0xab4880
++#define C_LINE   0xc4659a
++#define C_TEXT   0xfff5fa
++#define C_SUB    0xffcfe4
++#define C_DIM    0xf0b4d2
++#define C_ACC    0xff5fae
++#define C_ACCT  0xffb3d8   /* the accent as text, readable on the pink background */
++#define C_ACCD   0xb52f77
+ #define C_GOLD   0xffc552
+ #define C_ORANGE 0xf59e5b
+-#define C_RED    0xf0627a
++#define C_RED    0xffc0a8
+ 
+ #define S_TITLE 0.62f
+ #define S_H     0.50f
+@@ -939,6 +940,7 @@ static void update_cancel(void)
  
  static void update_tick(void)
  {
@@ -71,7 +101,7 @@ index a9719c3..01c2894 100644
      static int attempted;
      static u64 due;
      if (g_tab != TAB_HOME || g_in_show || g_qthread || g_quit_gui || g_switch) {
-@@ -1122,7 +1123,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+@@ -1122,7 +1124,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
          snprintf(g_sub_lang, sizeof g_sub_lang, "%s", g_site_langs[next].lang);
          break;
      }
@@ -80,7 +110,7 @@ index a9719c3..01c2894 100644
      case ST_WIDE: g_wide = v == 2 ? !g_wide : v; gx_set_wide(g_wide); break;
      case ST_SUBSIZE:
          overlay_set_size(v == 2 ? 100 : g_subsize + v * 25);
-@@ -1136,7 +1137,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+@@ -1136,7 +1138,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
          }
          break;
      case ST_DLQ:
@@ -89,7 +119,49 @@ index a9719c3..01c2894 100644
          break;
      case ST_DLPAR:
          g_dl_parallel=v==2?4:g_dl_parallel+v;
-@@ -1302,7 +1303,7 @@ static void top_settings(void)
+@@ -1245,7 +1247,7 @@ static void backdrop(const anime_t *a)
+ static void top_bar(const char *section)
+ {
+     gx_vgrad(0, 0, TOP_W, 22, RGBA(C_BG, 170), RGBA(C_BG, 0));
+-    gx_text(10, 3, S_SMALL, RGB(C_ACC), "ani3ds");
++    gx_text(10, 3, S_SMALL, RGB(C_ACCT), "ani3ds");
+     if (section && *section) gx_text(14 + gx_text_w("ani3ds", S_SMALL), 3, S_SMALL, RGB(C_SUB), section);
+     time_t t = time(NULL);
+     struct tm *tm = gmtime(&t);
+@@ -1276,33 +1278,33 @@ static void top_entry(const anime_t *a, const char *section, const char *note)
+     y += gx_text_wrap(tx, y, S_TITLE, RGB(C_TEXT), a->title, tw, 3) * gx_line_h(S_TITLE) + 3;
+     char m[200];
+     meta_line(a, m, sizeof m);
+-    if (m[0]) { gx_text_wrap(tx, y, S_SMALL, RGB(0xe0e0e8), m, tw, 2); y += gx_line_h(S_SMALL) * (gx_text_w(m, S_SMALL) > tw ? 2 : 1) + 4; }
++    if (m[0]) { gx_text_wrap(tx, y, S_SMALL, RGB(0xffe6f1), m, tw, 2); y += gx_line_h(S_SMALL) * (gx_text_w(m, S_SMALL) > tw ? 2 : 1) + 4; }
+     if (chips(a, tx, y) > 0) y += gx_line_h(S_TINY) + 8;
+-    if (a->genres[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xc8c8d2), a->genres, tw); y += gx_line_h(S_SMALL) + 2; }
+-    if (note && *note) { gx_text_fit(tx, y, S_BODY, RGB(C_ACC), note, tw); y += gx_line_h(S_BODY); }
++    if (a->genres[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xffd6e8), a->genres, tw); y += gx_line_h(S_SMALL) + 2; }
++    if (note && *note) { gx_text_fit(tx, y, S_BODY, RGB(C_ACCT), note, tw); y += gx_line_h(S_BODY); }
+     float sy = cy + ch + 10;
+     if (y > sy) sy = y + 2;
+     int lines = (int)((SCR_H - 4 - sy) / gx_line_h(S_SMALL));
+-    if (a->desc[0] && lines > 0) gx_text_wrap(14, sy, S_SMALL, RGB(0xe0e0e8), a->desc, TOP_W - 28, lines);
++    if (a->desc[0] && lines > 0) gx_text_wrap(14, sy, S_SMALL, RGB(0xffe6f1), a->desc, TOP_W - 28, lines);
+ }
+ 
+ static void top_empty(const char *section, const char *l1, const char *l2)
+ {
+-    gx_vgrad(0, 0, TOP_W, SCR_H, RGB(0x15142a), RGB(C_BG));
++    gx_vgrad(0, 0, TOP_W, SCR_H, RGB(0xe05a9f), RGB(C_BG));
+     top_bar(section);
+-    gx_text_c(TOP_W / 2, 92, 0.9f, RGB(C_ACC), "ani3ds");
++    gx_text_c(TOP_W / 2, 92, 0.9f, RGB(C_ACCT), "ani3ds");
+     if (l1) gx_text_c(TOP_W / 2, 132, S_BODY, RGB(C_TEXT), l1);
+     if (l2) gx_text_c(TOP_W / 2, 152, S_SMALL, RGB(C_SUB), l2);
+ }
+ 
+ static void top_settings(void)
+ {
+-    gx_vgrad(0, 0, TOP_W, SCR_H, RGB(0x15142a), RGB(C_BG));
++    gx_vgrad(0, 0, TOP_W, SCR_H, RGB(0xe05a9f), RGB(C_BG));
+     top_bar("Settings");
      float y = 30;
      gx_text(16, y, S_TITLE, RGB(C_TEXT), "ani3ds " VERSION);
      y += gx_line_h(S_TITLE);
@@ -98,7 +170,77 @@ index a9719c3..01c2894 100644
      y += gx_line_h(S_SMALL) + 10;
      static const char *const help[] = {
          "Browsing", "A open, B back, L / R tabs, X search",
-@@ -1595,7 +1596,7 @@ static void bot_settings(void)
+@@ -1314,7 +1316,7 @@ static void top_settings(void)
+         "", "Y subtitles, Up / Down size, START seek, SELECT lower screen",
+     };
+     for (size_t i = 0; i < sizeof help / sizeof *help; i += 2) {
+-        if (help[i][0]) { y += 4; gx_text(16, y, S_SMALL, RGB(C_ACC), help[i]); }
++        if (help[i][0]) { y += 4; gx_text(16, y, S_SMALL, RGB(C_ACCT), help[i]); }
+         y += gx_text_wrap(96, y, S_SMALL, RGB(C_SUB), help[i + 1], TOP_W - 106, 2) * gx_line_h(S_SMALL);
+     }
+ }
+@@ -1331,13 +1333,13 @@ static void top_show(void)
+     y += gx_text_wrap(tx, y, S_TITLE, RGB(C_TEXT), a->title, tw, 2) * gx_line_h(S_TITLE) + 2;
+     char m[200];
+     meta_line(a, m, sizeof m);
+-    if (m[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xe0e0e8), m, tw); y += gx_line_h(S_SMALL) + 4; }
++    if (m[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xffe6f1), m, tw); y += gx_line_h(S_SMALL) + 4; }
+     if (chips(a, tx, y) > 0) y += gx_line_h(S_TINY) + 8;
+-    if (a->genres[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xc8c8d2), a->genres, tw); y += gx_line_h(S_SMALL); }
++    if (a->genres[0]) { gx_text_fit(tx, y, S_SMALL, RGB(0xffd6e8), a->genres, tw); y += gx_line_h(S_SMALL); }
+     if (a->next_ep > 0 && a->next_at[0]) {
+         char n[64];
+         snprintf(n, sizeof n, "Episode %d airs %s", a->next_ep, a->next_at);
+-        gx_text_fit(tx, y, S_SMALL, RGB(0xc8c8d2), n, tw);
++        gx_text_fit(tx, y, S_SMALL, RGB(0xffd6e8), n, tw);
+     }
+ 
+     float py = cy + ch + 8;   /* panel: tabs */
+@@ -1362,14 +1364,14 @@ static void top_show(void)
+         else snprintf(scan_label, sizeof scan_label, "%s checked", g_sub_lang);
+     }
+     else snprintf(scan_label, sizeof scan_label, "X scan subs");
+-    gx_text_r(TOP_W - 12, py + 2, S_TINY, RGB(0xc8c8d2), scan_label);
++    gx_text_r(TOP_W - 12, py + 2, S_TINY, RGB(0xffd6e8), scan_label);
+     float y2 = py + gx_line_h(S_BODY) + 7;
+ 
+     if (g_show_st == 1) { spinner(TOP_W / 2, y2 + 30, 10, C_ACC); return; }
+     if (g_show_st < 0) { gx_text_wrap(14, y2, S_BODY, RGB(C_RED), g_show_err, TOP_W - 28, 3); return; }
+     if (!g_panel || !e) {
+         int lines = (int)((SCR_H - 3 - y2) / gx_line_h(S_SMALL));
+-        gx_text_wrap(14, y2, S_SMALL, RGB(0xe0e0e8), a->desc[0] ? a->desc : "No synopsis.", TOP_W - 28, lines);
++        gx_text_wrap(14, y2, S_SMALL, RGB(0xffe6f1), a->desc[0] ? a->desc : "No synopsis.", TOP_W - 28, lines);
+         return;
+     }
+     float ex = 14;
+@@ -1392,7 +1394,7 @@ static void top_show(void)
+     if (info[0]) { gx_text_fit(ex, ey, S_TINY, RGB(e->filler ? C_ORANGE : C_DIM), info, ew); ey += gx_line_h(S_TINY) + 2; }
+     float dy = ey;
+     int lines = (int)((SCR_H - 3 - dy) / gx_line_h(S_TINY));
+-    if (e->desc && e->desc[0] && lines > 0) gx_text_wrap(ex, dy, S_TINY, RGB(0xe0e0e8), e->desc, ew, lines);
++    if (e->desc && e->desc[0] && lines > 0) gx_text_wrap(ex, dy, S_TINY, RGB(0xffe6f1), e->desc, ew, lines);
+ }
+ 
+ /* ------------------------------------------------------------ bottom screen */
+@@ -1509,7 +1511,7 @@ static void bot_history(void)
+         gx_text_wrap(58, y + 6, S_BODY, RGB(C_TEXT), g_hist[i].title, BOT_W - 58 - 46, 2);
+         char e[40];
+         snprintf(e, sizeof e, "Episode %s", g_hist[i].ep);
+-        gx_text(58, y + HROW_H - 22, S_SMALL, RGB(C_ACC), e);
++        gx_text(58, y + HROW_H - 22, S_SMALL, RGB(C_ACCT), e);
+         float bx = BOT_W - 44;   /* remove */
+         gx_circle(bx + 16, y + (HROW_H - 6) / 2, 11, RGB(f ? C_PANEL : C_PANEL2));
+         gx_text_c(bx + 16, y + (HROW_H - 6) / 2 - 8, S_BODY, RGB(C_DIM), "\xc3\x97");
+@@ -1544,7 +1546,7 @@ static void bot_downloads(void)
+             gx_rect(20,y+HROW_H-11,BOT_W-76,3,RGB(C_BG));
+             if(g_qpercent>0)gx_rect(20,y+HROW_H-11,(BOT_W-76)*g_qpercent/100.0f,3,RGB(C_ACC));
+         }else snprintf(desc,sizeof desc,"Ep %s / %dp / %s",e->ep,g_queue[i].maxq,g_queue[i].failed?"Failed - A retry":g_qpaused?"Paused":"Queued");
+-        gx_text_fit(20,y+HROW_H-25,S_SMALL,RGB(q?C_ACC:0x5cd4a0),desc,BOT_W-68);
++        gx_text_fit(20,y+HROW_H-25,S_SMALL,RGB(q?C_ACCT:0x8ff0c4),desc,BOT_W-68);
+         gx_circle(BOT_W-28,y+27,11,RGB(C_PANEL));
+         gx_text_c(BOT_W-28,y+19,S_BODY,RGB(C_DIM),"X");
+         hit(8,y,BOT_W-60,HROW_H-6,H_DL_PLAY,i);
+@@ -1595,7 +1597,7 @@ static void bot_settings(void)
              hit(x + 40, y, 44, 22, H_SET, i << 4 | 4);
              hit(x + 84, y, 40, 22, H_SET, i << 4 | 3);
              break;
@@ -107,7 +249,7 @@ index a9719c3..01c2894 100644
          case ST_WIDE: seg2(x, y, 62, "400 px", "800 px", !g_wide, i); break;
          case ST_SUBSIZE: {
              char t[16];
-@@ -1611,7 +1612,7 @@ static void bot_settings(void)
+@@ -1611,7 +1613,7 @@ static void bot_settings(void)
          }
          case ST_PICS: seg2(x, y, 62, "On", "Off", g_pics, i); break;
          case ST_LOG: seg2(x, y, 62, "On", "Off", vp_debug, i); break;
@@ -116,6 +258,45 @@ index a9719c3..01c2894 100644
          case ST_DLPAR: {
              char t[20];
              snprintf(t,sizeof t,"%d",g_dl_parallel);
+@@ -1647,9 +1649,9 @@ static void bot_show(void)
+             const episode_t *e = &g_eps[i];
+             int sel = i == g_esel, seen = g_last_idx >= 0 && i <= g_last_idx;
+             int availability = scan_value(i);
+-            u32 bg = g_subscan && availability < 0 ? RGB(sel ? 0x99701f : 0x644917) : availability == 0 ? RGB(sel ? 0x9b344b : 0x682b3b) :
++            u32 bg = g_subscan && availability < 0 ? RGB(sel ? 0x99701f : 0x644917) : availability == 0 ? RGB(sel ? 0x9c2030 : 0x5e1020) :
+                      availability == 1 ? RGB(sel ? 0x278e68 : 0x225d49) :
+-                     sel ? RGB(C_ACC) : seen ? RGB(0x1d1b2e) : RGB(C_PANEL);
++                     sel ? RGB(C_ACC) : seen ? RGB(0x5c173d) : RGB(C_PANEL);
+             gx_rrect(x, y, EP_W, EP_H, 6, bg);
+             if (i == g_last_idx && !sel) gx_frame_rr(x, y, EP_W, EP_H, 6, 1.5f, RGB(C_ACC));
+             u32 fg = availability == 0 || availability == 1 ? RGB(C_TEXT) :
+@@ -1660,7 +1662,7 @@ static void bot_show(void)
+             int saved=0;
+             for(int j=0;j<g_ndownloads;j++)if(!strcmp(local.key,g_downloads[j].key)){saved=1;break;}
+             if(saved||queue_find(&local)>=0)
+-                gx_circle(x+EP_W-5,y+5,3,RGB(saved?0x5cd4a0:C_ORANGE));
++                gx_circle(x+EP_W-5,y+5,3,RGB(saved?0x8ff0c4:C_ORANGE));
+             hit(x, y, EP_W, EP_H, H_EP, i);
+         }
+     } else if (g_show_st == 1) {
+@@ -1744,7 +1746,7 @@ static void overlays(void)
+         if (w > BOT_W - 20) w = BOT_W - 20;
+         float x = (BOT_W - w) / 2, y = SCR_H - 40;
+         gx_rrect(x - 1, y - 1, w + 2, 30, 15, RGB(g_toast_bad ? C_RED : C_ACC));
+-        gx_rrect(x, y, w, 28, 14, RGB(g_toast_bad ? 0x4a1a26 : 0x2a2550));
++        gx_rrect(x, y, w, 28, 14, RGB(g_toast_bad ? 0x5e1020 : 0x94376c));
+         gx_text_fit(x + 14, y + 6, S_SMALL, RGB(C_TEXT), g_toast, w - 28);
+         g_anim = 1;
+     } else g_toast[0] = 0;
+@@ -1840,7 +1842,7 @@ static void render(void)
+             }
+             top_empty("Downloads",e->title,note);
+             if (download_power_held())
+-                gx_text_c(TOP_W / 2, 164, S_SMALL, RGB(0x5cd4a0), "You can close the lid");
++                gx_text_c(TOP_W / 2, 164, S_SMALL, RGB(0x8ff0c4), "You can close the lid");
+         }else top_empty("Downloads","Offline library","X: pause/resume queue; Y: delete; A: play/retry");
+         break;
+     default:
 diff --git a/src/img.c b/src/img.c
 index f4e3549..937c075 100644
 --- a/src/img.c
@@ -244,17 +425,44 @@ index 782494f..66996bd 100644
      Result rc = socbuf ? socInit(socbuf, soc_size) : -1;
      if (R_FAILED(rc)) {
 diff --git a/src/panel.c b/src/panel.c
-index f94006e..65c38db 100644
+index f94006e..54fad42 100644
 --- a/src/panel.c
 +++ b/src/panel.c
-@@ -7,6 +7,7 @@
+@@ -7,16 +7,17 @@
  #include "panel.h"
  #include "letter.h"
  #include "overlay.h"
 +extern int g_old3ds;
  
  #define COLOR(c) (u16)((((c) >> 8) & 0xf800) | (((c) >> 5) & 0x7e0) | (((c) >> 3) & 31))
- #define BG COLOR(0x10111f)
+-#define BG COLOR(0x10111f)
+-#define CARD COLOR(0x21233b)
+-#define EDGE COLOR(0x393c59)
+-#define WHITE COLOR(0xf6f6ff)
+-#define DIM COLOR(0xb4b7d1)
+-#define LILAC COLOR(0xb8a5ff)
+-#define MINT COLOR(0x69e4c4)
+-#define ACCENT COLOR(0x8460ed)
++#define BG COLOR(0x7a2553)
++#define CARD COLOR(0x9c3c6f)
++#define EDGE COLOR(0xc4659a)
++#define WHITE COLOR(0xfff5fa)
++#define DIM COLOR(0xffcfe4)
++#define LILAC COLOR(0xffb3d8)
++#define MINT COLOR(0xffe08a)
++#define ACCENT COLOR(0xff5fae)
+ 
+ static struct {
+     panel_drag drag;
+@@ -108,7 +109,7 @@ static void clock_text(char *b, int seconds)
+ static void setting(int y, int active, const char *button, const char *label, int value)
+ {
+     if (button) {
+-        round_box(10, y, 103, 36, 10, active ? COLOR(0x372e60) : CARD);
++        round_box(10, y, 103, 36, 10, active ? COLOR(0xb52f77) : CARD);
+         center(61, y+10, 15, active ? LILAC : WHITE, button);
+     }
+     round_box(120, y, 190, 36, 10, CARD);
 @@ -176,7 +177,8 @@ void panel_draw(const vp_state *s)
      snprintf(b, sizeof b, "Ep %s  /  %s", panel.episode, !strcmp(g_mode,"dub") ? "Dub" : "Sub");
      text(15, 33, 99, 13, LILAC, b);
@@ -265,6 +473,15 @@ index f94006e..65c38db 100644
          text(305-width(b,13), 33, 150, 13, DIM, b);
      }
      double preview = panel.drag.dragging ? panel.drag.target : s->seek_to;
+@@ -186,7 +188,7 @@ void panel_draw(const vp_state *s)
+     pos = pos < 0 ? 0 : pos > 288 ? 288 : pos;
+     buf = buf < 0 ? 0 : buf > 288 ? 288 : buf;
+     rect(16, 57, 288, 5, EDGE);
+-    rect(16, 57, buf, 5, COLOR(0x666989));
++    rect(16, 57, buf, 5, COLOR(0xe08fb8));
+     rect(16, 57, pos, 5, LILAC);
+     /* Keep both ranges visible over the played and buffered portions. */
+     for (int i = 0; i < SKIP_COUNT; i++) {
 diff --git a/src/quality.h b/src/quality.h
 index d6ed6f4..519ce04 100644
 --- a/src/quality.h
