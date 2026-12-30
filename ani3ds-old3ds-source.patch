@@ -354,10 +354,18 @@ index 1ff33e6..4f48238 100644
  	@mkdir -p $(OUT)
  	gcc -O1 -g -Wall -Wextra -Isrc -o $(OUT)/download-retry-test test/test_download_retry.c
 diff --git a/deps/build-ffmpeg.sh b/deps/build-ffmpeg.sh
-index 3ea0314..669d2b0 100755
+index 3ea0314..3bac842 100755
 --- a/deps/build-ffmpeg.sh
 +++ b/deps/build-ffmpeg.sh
-@@ -19,7 +19,7 @@ cd "$SRC"
+@@ -9,6 +9,7 @@ SRC=${FFMPEG_SRC:-/root/3ds-rc/player/ffmpeg-src}
+ OUT=${FFMPEG_OUT:-/root/3ds-rc/player/ffmpeg-3ds}
+ # Use the repository's protocol source, including for a fresh CI checkout.
+ cp "$ROOT/deps/ffmpeg/pbnet.c" "$SRC/libavformat/pbnet.c"
++sh "$ROOT/deps/ffmpeg/hook-armv6.sh" "$ROOT" "$SRC"   # ARM11 routines for software H.264
+ cd "$SRC"
+ # FFmpeg 5.1 predates GCC 14+ treating legacy incompatible-pointer warnings
+ # as errors. ARM newlib uses long for int32_t, unlike several upstream int
+@@ -19,7 +20,7 @@ cd "$SRC"
    --extra-cflags="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -D__3DS__ -std=gnu11 -Wno-error=incompatible-pointer-types -fno-strict-aliasing -O2 -ffunction-sections -fdata-sections" \
    --extra-ldflags="-specs=3dsx.specs -mfloat-abi=hard -mtp=soft -L$DEVKITPRO/libctru/lib" --extra-libs="-lctru -lm" \
    --disable-everything --disable-programs --disable-doc --disable-avdevice --disable-postproc --disable-swscale \
@@ -366,6 +374,317 @@ index 3ea0314..669d2b0 100755
    --enable-vfp --enable-armv5te --enable-armv6 --disable-debug --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
    --enable-avformat --enable-avcodec --enable-swresample --disable-avfilter \
    --enable-demuxer=hls,mpegts,mov,aac,mp3,flv,mpegtsraw \
+diff --git a/deps/ffmpeg/h264_armv6.c b/deps/ffmpeg/h264_armv6.c
+new file mode 100644
+index 0000000..0811466
+--- /dev/null
++++ b/deps/ffmpeg/h264_armv6.c
+@@ -0,0 +1,268 @@
++/*
++ * H.264 motion compensation and weighted prediction for ARMv6 (ARM11), for the Old 3DS
++ *
++ * This file is free software; you can redistribute it and/or modify it under the terms of the
++ * GNU Lesser General Public License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * Two pixels are handled per 32-bit register, one in each half. Sums with negative terms are
++ * plain 32-bit arithmetic: borrows between the halves cancel out as long as each *final* half
++ * is within 0..65535, which a bias (removed again after the shift) takes care of.
++ * Results are identical to the C versions.
++ */
++#include <stdint.h>
++#include <stddef.h>
++#include "config.h"
++#include "libavutil/attributes.h"
++#include "libavcodec/h264chroma.h"
++#include "libavcodec/h264dsp.h"
++#include "libavcodec/h264qpel.h"
++#include "h264_armv6.h"
++
++#define AI static av_always_inline
++#define HOT __attribute__((optimize("O3"), target("arm")))
++
++AI uint32_t ld(const uint8_t *p) { uint32_t v; __asm__("ldr %0, [%1]" : "=r"(v) : "r"(p), "m"(*(const uint8_t (*)[4])p)); return v; }
++AI uint32_t ldo(const uint8_t *p, const int o) { uint32_t v; __asm__("ldr %0, [%1, %2]" : "=r"(v) : "r"(p), "J"(o), "m"(*(const uint8_t (*)[4])(p + o))); return v; }
++AI void st(uint8_t *p, uint32_t v) { __asm__("str %1, [%2]" : "=m"(*(uint8_t (*)[4])p) : "r"(v), "r"(p)); }
++AI uint32_t ev(uint32_t w) { uint32_t v; __asm__("uxtb16 %0, %1" : "=r"(v) : "r"(w)); return v; }           /* bytes 0, 2 */
++AI uint32_t od(uint32_t w) { uint32_t v; __asm__("uxtb16 %0, %1, ror #8" : "=r"(v) : "r"(w)); return v; }   /* bytes 1, 3 */
++AI uint32_t clip8(uint32_t v) { uint32_t r; __asm__("usat16 %0, #8, %1" : "=r"(r) : "r"(v)); return r; }
++AI uint32_t sub16(uint32_t a, uint32_t b) { uint32_t r; __asm__("ssub16 %0, %1, %2" : "=r"(r) : "r"(a), "r"(b)); return r; }
++AI uint32_t avg4(uint32_t a, uint32_t b) { return (a | b) - (((a ^ b) & 0xfefefefeu) >> 1); }               /* rounds up */
++AI void pld(const uint8_t *p) { __asm__ volatile("pld [%0]" : : "r"(p)); }
++
++/* a - 5b + 20c + 20d - 5e + f, two at a time; the bias 80 << 5 keeps it positive */
++#define BIAS 0x0a000a00u
++AI uint32_t tap6(uint32_t af, uint32_t be, uint32_t cd) { uint32_t t = cd * 4 - be; return af + t + t * 4 + BIAS; }
++AI uint32_t fin5(uint32_t v)
++{
++    v += 0x00100010u;
++    return clip8(sub16((v >> 5) & 0x07ff07ffu, 0x00500050u));
++}
++AI void out(uint8_t *d, uint32_t v, const uint8_t *with, int two, int avg)
++{
++    if (two) v = avg4(v, ld(with));
++    if (avg) v = avg4(v, ld(d));
++    st(d, v);
++}
++
++/* filter, optionally averaged with a second prediction, optionally averaged into dst */
++AI void h_filter(uint8_t *dst, ptrdiff_t ds, const uint8_t *src, ptrdiff_t ss, int w, int h,
++                 const uint8_t *with, ptrdiff_t ws, int two, int avg)
++{
++    for (; h; h--) {
++        pld(src + ss * 2);
++        for (int x = 0; x < w; x += 4) {
++            const uint8_t *s = src + x;
++            uint32_t w0 = ldo(s, -2), w1 = ldo(s, 0), w2 = ldo(s, 2), w3 = ldo(s, 4);
++            uint32_t a = ev(w0), b = od(w0), c = ev(w1), d = od(w1), e = ev(w2), f = od(w2), g = ev(w3);
++            uint32_t p = fin5(tap6(a + f, b + e, c + d));     /* 0, 2 */
++            uint32_t q = fin5(tap6(b + g, c + f, d + e));     /* 1, 3 */
++            out(dst + x, p | q << 8, with + x, two, avg);
++        }
++        dst += ds; src += ss;
++        if (two) with += ws;
++    }
++}
++AI void v_filter(uint8_t *dst, ptrdiff_t ds, const uint8_t *src, ptrdiff_t ss, int w, int h,
++                 const uint8_t *with, ptrdiff_t ws, int two, int avg)
++{
++    /* row by row: this processor has a small cache and a slow bus */
++    for (; h; h--) {
++        pld(src + ss * 4);
++        for (int x = 0; x < w; x += 4) {
++            const uint8_t *s = src + x - 2 * ss;
++            uint32_t a = ld(s), b, c, d, e, f, p, q;
++            s += ss; b = ld(s); s += ss; c = ld(s); s += ss; d = ld(s); s += ss; e = ld(s); s += ss; f = ld(s);
++            p = fin5(tap6(ev(a) + ev(f), ev(b) + ev(e), ev(c) + ev(d)));
++            q = fin5(tap6(od(a) + od(f), od(b) + od(e), od(c) + od(d)));
++            out(dst + x, p | q << 8, with + x, two, avg);
++        }
++        dst += ds; src += ss;
++        if (two) with += ws;
++    }
++}
++AI void hv_filter(uint8_t *dst, ptrdiff_t ds, const uint8_t *src, ptrdiff_t ss, int w, int h,
++                  const uint8_t *with, ptrdiff_t ws, int two, int avg)
++{
++    uint32_t tmp[21 * 8];       /* per 4 pixels: (0, 2) and (1, 3), biased */
++    uint32_t *t = tmp;
++    const int n = w / 2;
++    src -= 2 * ss;
++    for (int y = 0; y < h + 5; y++, src += ss) {
++        pld(src + ss * 2);
++        for (int x = 0; x < w; x += 4) {
++            const uint8_t *s = src + x;
++            uint32_t w0 = ldo(s, -2), w1 = ldo(s, 0), w2 = ldo(s, 2), w3 = ldo(s, 4);
++            uint32_t a = ev(w0), b = od(w0), c = ev(w1), d = od(w1), e = ev(w2), f = od(w2), g = ev(w3);
++            *t++ = tap6(a + f, b + e, c + d);
++            *t++ = tap6(b + g, c + f, d + e);
++        }
++    }
++    t = tmp;
++    for (; h; h--) {
++        for (int x = 0; x < w; x += 4) {
++            uint32_t r[2];
++            for (int k = 0; k < 2; k++, t++) {
++                uint32_t a = t[0], b = t[n], c = t[2 * n], d = t[3 * n], e = t[4 * n], f = t[5 * n];
++                int lo = (int)((a & 0xffff) + (f & 0xffff)) - 5 * (int)((b & 0xffff) + (e & 0xffff)) + 20 * (int)((c & 0xffff) + (d & 0xffff));
++                int hi = (int)((a >> 16) + (f >> 16)) - 5 * (int)((b >> 16) + (e >> 16)) + 20 * (int)((c >> 16) + (d >> 16));
++                lo = (lo - 32 * 0x0a00 + 512) >> 10;
++                hi = (hi - 32 * 0x0a00 + 512) >> 10;
++                r[k] = clip8((lo & 0xffff) | (uint32_t)hi << 16);
++            }
++            out(dst + x, r[0] | r[1] << 8, with + x, two, avg);
++        }
++        dst += ds;
++        if (two) with += ws;
++    }
++}
++AI void copy(uint8_t *dst, const uint8_t *src, ptrdiff_t s, int w, int h, int avg)
++{
++    for (; h; h--, dst += s, src += s) {
++        pld(src + s * 2);
++        for (int x = 0; x < w; x += 4) out(dst + x, ld(src + x), NULL, 0, avg);
++    }
++}
++
++#define QPEL(OP, AVG, W) \
++HOT static void OP##W##_mc00(uint8_t *d, const uint8_t *s, ptrdiff_t n) { copy(d, s, n, W, W, AVG); } \
++HOT static void OP##W##_mc10(uint8_t *d, const uint8_t *s, ptrdiff_t n) { h_filter(d, n, s, n, W, W, s, n, 1, AVG); } \
++HOT static void OP##W##_mc20(uint8_t *d, const uint8_t *s, ptrdiff_t n) { h_filter(d, n, s, n, W, W, NULL, 0, 0, AVG); } \
++HOT static void OP##W##_mc30(uint8_t *d, const uint8_t *s, ptrdiff_t n) { h_filter(d, n, s, n, W, W, s + 1, n, 1, AVG); } \
++HOT static void OP##W##_mc01(uint8_t *d, const uint8_t *s, ptrdiff_t n) { v_filter(d, n, s, n, W, W, s, n, 1, AVG); } \
++HOT static void OP##W##_mc02(uint8_t *d, const uint8_t *s, ptrdiff_t n) { v_filter(d, n, s, n, W, W, NULL, 0, 0, AVG); } \
++HOT static void OP##W##_mc03(uint8_t *d, const uint8_t *s, ptrdiff_t n) { v_filter(d, n, s, n, W, W, s + n, n, 1, AVG); } \
++HOT static void OP##W##_mc22(uint8_t *d, const uint8_t *s, ptrdiff_t n) { hv_filter(d, n, s, n, W, W, NULL, 0, 0, AVG); } \
++HOT static void OP##W##_hv(uint8_t *d, const uint8_t *hs, const uint8_t *vs, ptrdiff_t n) \
++{ uint32_t t[W * W / 4]; h_filter((uint8_t *)t, W, hs, n, W, W, NULL, 0, 0, 0); v_filter(d, n, vs, n, W, W, (uint8_t *)t, W, 1, AVG); } \
++HOT static void OP##W##_hm(uint8_t *d, const uint8_t *hs, const uint8_t *s, ptrdiff_t n) \
++{ uint32_t t[W * W / 4]; h_filter((uint8_t *)t, W, hs, n, W, W, NULL, 0, 0, 0); hv_filter(d, n, s, n, W, W, (uint8_t *)t, W, 1, AVG); } \
++HOT static void OP##W##_vm(uint8_t *d, const uint8_t *vs, const uint8_t *s, ptrdiff_t n) \
++{ uint32_t t[W * W / 4]; v_filter((uint8_t *)t, W, vs, n, W, W, NULL, 0, 0, 0); hv_filter(d, n, s, n, W, W, (uint8_t *)t, W, 1, AVG); } \
++static void OP##W##_mc11(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hv(d, s, s, n); } \
++static void OP##W##_mc31(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hv(d, s, s + 1, n); } \
++static void OP##W##_mc13(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hv(d, s + n, s, n); } \
++static void OP##W##_mc33(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hv(d, s + n, s + 1, n); } \
++static void OP##W##_mc21(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hm(d, s, s, n); } \
++static void OP##W##_mc23(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_hm(d, s + n, s, n); } \
++static void OP##W##_mc12(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_vm(d, s, s, n); } \
++static void OP##W##_mc32(uint8_t *d, const uint8_t *s, ptrdiff_t n) { OP##W##_vm(d, s + 1, s, n); }
++QPEL(put, 0, 16)
++QPEL(put, 0, 8)
++QPEL(put, 0, 4)
++QPEL(avg, 1, 16)
++QPEL(avg, 1, 8)
++QPEL(avg, 1, 4)
++
++#define TAB(OP, I, W) do { qpel_mc_func *t = c->OP##_h264_qpel_pixels_tab[I]; \
++    t[0] = OP##W##_mc00; t[1] = OP##W##_mc10; t[2] = OP##W##_mc20; t[3] = OP##W##_mc30; \
++    t[4] = OP##W##_mc01; t[5] = OP##W##_mc11; t[6] = OP##W##_mc21; t[7] = OP##W##_mc31; \
++    t[8] = OP##W##_mc02; t[9] = OP##W##_mc12; t[10] = OP##W##_mc22; t[11] = OP##W##_mc32; \
++    t[12] = OP##W##_mc03; t[13] = OP##W##_mc13; t[14] = OP##W##_mc23; t[15] = OP##W##_mc33; } while (0)
++av_cold void ff_h264qpel_init_armv6(H264QpelContext *c)
++{
++    TAB(put, 0, 16); TAB(put, 1, 8); TAB(put, 2, 4);
++    TAB(avg, 0, 16); TAB(avg, 1, 8); TAB(avg, 2, 4);
++}
++
++/* ---------------------------------------------------------------- chroma: weights add up to 64 */
++AI void chroma(uint8_t *dst, const uint8_t *src, ptrdiff_t n, int h, int x, int y, int w, int avg)
++{
++    const uint32_t A = (8 - x) * (8 - y), B = x * (8 - y), C = (8 - x) * y, D = x * y, R = 0x00200020u, M = 0x00ff00ffu;
++    if (D) {
++        for (; h; h--, dst += n, src += n) {
++            pld(src + n * 3);
++            for (int i = 0; i < w; i += 4) {
++                const uint8_t *s = src + i, *z = s + n;
++                uint32_t a = ld(s), b = ldo(s, 1), c = ld(z), d = ldo(z, 1);
++                uint32_t p = ev(a) * A + ev(b) * B + ev(c) * C + ev(d) * D + R;
++                uint32_t q = od(a) * A + od(b) * B + od(c) * C + od(d) * D + R;
++                out(dst + i, (p >> 6 & M) | (q >> 6 & M) << 8, NULL, 0, avg);
++            }
++        }
++    } else if (B + C) {
++        const uint32_t E = B + C;
++        const ptrdiff_t step = C ? n : 1;
++        for (; h; h--, dst += n, src += n) {
++            pld(src + n * 3);
++            for (int i = 0; i < w; i += 4) {
++                uint32_t a = ld(src + i), b = ld(src + i + step);
++                uint32_t p = ev(a) * A + ev(b) * E + R, q = od(a) * A + od(b) * E + R;
++                out(dst + i, (p >> 6 & M) | (q >> 6 & M) << 8, NULL, 0, avg);
++            }
++        }
++    } else copy(dst, src, n, w, h, avg);
++}
++#define CHROMA(OP, AVG, W) \
++HOT static void OP##_chroma##W(uint8_t *d, const uint8_t *s, ptrdiff_t n, int h, int x, int y) { chroma(d, s, n, h, x, y, W, AVG); }
++CHROMA(put, 0, 8)
++CHROMA(put, 0, 4)
++CHROMA(avg, 1, 8)
++CHROMA(avg, 1, 4)
++av_cold void ff_h264chroma_init_armv6(H264ChromaContext *c)
++{
++    c->put_h264_chroma_pixels_tab[0] = put_chroma8;
++    c->put_h264_chroma_pixels_tab[1] = put_chroma4;
++    c->avg_h264_chroma_pixels_tab[0] = avg_chroma8;
++    c->avg_h264_chroma_pixels_tab[1] = avg_chroma4;
++}
++
++/* ---------------------------------------------------------------- weighted prediction */
++static h264_weight_func weight_c[2];
++static h264_biweight_func biweight_c[2];
++
++AI void weight(uint8_t *b, ptrdiff_t n, int h, int log2, int w, int offset, int W)
++{
++    int off = (int)((unsigned)offset << log2) + (log2 ? 1 << (log2 - 1) : 0) + (256 << log2);
++    int lo = off + (w < 0 ? 255 * w : 0), hi = off + (w > 0 ? 255 * w : 0);
++    if (lo < 0 || hi > 65535) { weight_c[W == 8](b, n, h, log2, w, offset); return; }
++    const uint32_t o = (uint32_t)off * 0x10001u, m = (0xffffu >> log2) * 0x10001u, k = 0x01000100u;
++    for (; h; h--, b += n)
++        for (int x = 0; x < W; x += 4) {
++            uint32_t v = ld(b + x), p = ev(v) * (uint32_t)w + o, q = od(v) * (uint32_t)w + o;
++            p = clip8(sub16(p >> log2 & m, k));
++            q = clip8(sub16(q >> log2 & m, k));
++            st(b + x, p | q << 8);
++        }
++}
++AI void biweight(uint8_t *d, uint8_t *s, ptrdiff_t n, int h, int log2, int wd, int ws, int offset, int W)
++{
++    const int sh = log2 + 1;
++    int off = (int)((unsigned)((offset + 1) | 1) << log2) + (128 << sh);
++    int lo = off + (wd < 0 ? 255 * wd : 0) + (ws < 0 ? 255 * ws : 0);
++    int hi = off + (wd > 0 ? 255 * wd : 0) + (ws > 0 ? 255 * ws : 0);
++    if (lo < 0 || hi > 65535) { biweight_c[W == 8](d, s, n, h, log2, wd, ws, offset); return; }
++    if (wd == ws && wd == 1 << log2 && !offset) {      /* the plain average */
++        for (; h; h--, d += n, s += n)
++            for (int x = 0; x < W; x += 4) st(d + x, avg4(ld(d + x), ld(s + x)));
++        return;
++    }
++    const uint32_t o = (uint32_t)off * 0x10001u, m = (0xffffu >> sh) * 0x10001u, k = 0x00800080u;
++    for (; h; h--, d += n, s += n)
++        for (int x = 0; x < W; x += 4) {
++            uint32_t a = ld(d + x), b = ld(s + x);
++            uint32_t p = ev(a) * (uint32_t)wd + ev(b) * (uint32_t)ws + o;
++            uint32_t q = od(a) * (uint32_t)wd + od(b) * (uint32_t)ws + o;
++            p = clip8(sub16(p >> sh & m, k));
++            q = clip8(sub16(q >> sh & m, k));
++            st(d + x, p | q << 8);
++        }
++}
++HOT static void weight16(uint8_t *b, ptrdiff_t n, int h, int l, int w, int o) { weight(b, n, h, l, w, o, 16); }
++HOT static void weight8(uint8_t *b, ptrdiff_t n, int h, int l, int w, int o) { weight(b, n, h, l, w, o, 8); }
++HOT static void biweight16(uint8_t *d, uint8_t *s, ptrdiff_t n, int h, int l, int a, int b, int o) { biweight(d, s, n, h, l, a, b, o, 16); }
++HOT static void biweight8(uint8_t *d, uint8_t *s, ptrdiff_t n, int h, int l, int a, int b, int o) { biweight(d, s, n, h, l, a, b, o, 8); }
++av_cold void ff_h264dsp_init_armv6(H264DSPContext *c)
++{
++    if (c->weight_h264_pixels_tab[0] == weight16) return;
++    weight_c[0] = c->weight_h264_pixels_tab[0];
++    weight_c[1] = c->weight_h264_pixels_tab[1];
++    biweight_c[0] = c->biweight_h264_pixels_tab[0];
++    biweight_c[1] = c->biweight_h264_pixels_tab[1];
++    c->weight_h264_pixels_tab[0] = weight16;
++    c->weight_h264_pixels_tab[1] = weight8;
++    c->biweight_h264_pixels_tab[0] = biweight16;
++    c->biweight_h264_pixels_tab[1] = biweight8;
++}
+diff --git a/deps/ffmpeg/h264_armv6.h b/deps/ffmpeg/h264_armv6.h
+new file mode 100644
+index 0000000..441caff
+--- /dev/null
++++ b/deps/ffmpeg/h264_armv6.h
+@@ -0,0 +1,9 @@
++#ifndef ANI3DS_H264_ARMV6_H
++#define ANI3DS_H264_ARMV6_H
++#include "libavcodec/h264chroma.h"
++#include "libavcodec/h264dsp.h"
++#include "libavcodec/h264qpel.h"
++void ff_h264qpel_init_armv6(H264QpelContext *c);
++void ff_h264chroma_init_armv6(H264ChromaContext *c);
++void ff_h264dsp_init_armv6(H264DSPContext *c);
++#endif
+diff --git a/deps/ffmpeg/hook-armv6.sh b/deps/ffmpeg/hook-armv6.sh
+new file mode 100644
+index 0000000..bef3f35
+--- /dev/null
++++ b/deps/ffmpeg/hook-armv6.sh
+@@ -0,0 +1,16 @@
++#!/bin/sh
++# hook-armv6.sh <repo> <ffmpeg source>: add the ARM11 routines (safe to repeat)
++set -e
++cp "$1/deps/ffmpeg/h264_armv6.c" "$1/deps/ffmpeg/h264_armv6.h" "$2/libavcodec/arm/"
++cd "$2/libavcodec/arm"
++grep -q h264_armv6 Makefile || echo 'OBJS-$(CONFIG_H264_DECODER) += arm/h264_armv6.o' >> Makefile
++hook() { # file, function, condition, call
++    grep -q h264_armv6.h "$1" && return 0
++    sed -i "0,/#include \"config.h\"/s//#include \"config.h\"\n#include \"h264_armv6.h\"/" "$1"
++    grep -q h264_armv6.h "$1" || sed -i '0,/^#include/s//#include "h264_armv6.h"\n#include/' "$1"
++    awk -v f="$2" -v c="$3" '{print} index($0, f){a=1} a && /cpu_flags = av_get_cpu_flags/ {print c; a=0}' "$1" > "$1.t" && mv "$1.t" "$1"
++    grep -q _init_armv6 "$1"
++}
++hook h264qpel_init_arm.c   ff_h264qpel_init_arm   '    if (have_armv6(cpu_flags) && bit_depth <= 8) ff_h264qpel_init_armv6(c);'
++hook h264chroma_init_arm.c ff_h264chroma_init_arm '    if (have_armv6(cpu_flags) && bit_depth <= 8) ff_h264chroma_init_armv6(c);'
++hook h264dsp_init_arm.c    ff_h264dsp_init_arm    '    if (have_armv6(cpu_flags) && bit_depth <= 8) ff_h264dsp_init_armv6(c);'
 diff --git a/src/download.c b/src/download.c
 index 29fc153..b1513c6 100644
 --- a/src/download.c
@@ -771,7 +1090,7 @@ index 782494f..643e3ec 100644
      Result rc = socbuf ? socInit(socbuf, soc_size) : -1;
      if (R_FAILED(rc)) {
 diff --git a/src/panel.c b/src/panel.c
-index f94006e..54fad42 100644
+index f94006e..1499eb7 100644
 --- a/src/panel.c
 +++ b/src/panel.c
 @@ -7,16 +7,17 @@
@@ -809,17 +1128,18 @@ index f94006e..54fad42 100644
          center(61, y+10, 15, active ? LILAC : WHITE, button);
      }
      round_box(120, y, 190, 36, 10, CARD);
-@@ -176,7 +177,8 @@ void panel_draw(const vp_state *s)
+@@ -176,7 +177,9 @@ void panel_draw(const vp_state *s)
      snprintf(b, sizeof b, "Ep %s  /  %s", panel.episode, !strcmp(g_mode,"dub") ? "Dub" : "Sub");
      text(15, 33, 99, 13, LILAC, b);
      if (s->height) {
 -        snprintf(b, sizeof b, "%dp   %d fps   %ds buffer", s->height, s->fps_drawn, (int)s->buffered);
-+        if (g_old3ds) snprintf(b, sizeof b, "%dp %dfps %ds %dKB/s", s->height, s->fps_new, (int)s->buffered, (int)(s->net_kbps / 8));
++        if (g_old3ds) snprintf(b, sizeof b, "%dp %dfps %ds %dK %dms", s->height, s->fps_new, (int)s->buffered,
++                               (int)(s->net_kbps / 8), (int)(s->dec_ms + 0.5));
 +        else snprintf(b, sizeof b, "%dp   %d fps   %ds buffer", s->height, s->fps_drawn, (int)s->buffered);
          text(305-width(b,13), 33, 150, 13, DIM, b);
      }
      double preview = panel.drag.dragging ? panel.drag.target : s->seek_to;
-@@ -186,7 +188,7 @@ void panel_draw(const vp_state *s)
+@@ -186,7 +189,7 @@ void panel_draw(const vp_state *s)
      pos = pos < 0 ? 0 : pos > 288 ? 288 : pos;
      buf = buf < 0 ? 0 : buf > 288 ? 288 : buf;
      rect(16, 57, 288, 5, EDGE);
@@ -1148,7 +1468,7 @@ index 0000000..25c90e7
 +int  swdec_convert(swdec *d, const AVFrame *f, u16 *dst, int pw, int ph);
 +#endif
 diff --git a/vp/vp.c b/vp/vp.c
-index 56d12bd..ae36b85 100644
+index 56d12bd..d30d6ba 100644
 --- a/vp/vp.c
 +++ b/vp/vp.c
 @@ -28,6 +28,7 @@
@@ -1159,7 +1479,7 @@ index 56d12bd..ae36b85 100644
  
  #define TOP_W 400
  #define TOP_H 240
-@@ -96,7 +97,13 @@ typedef struct {
+@@ -96,7 +97,15 @@ typedef struct {
  
      /* video */
      AVCodecParameters *vpar;
@@ -1167,6 +1487,8 @@ index 56d12bd..ae36b85 100644
 +    int mvd_ok, mvd_first, need_key;   /* mvd_ok: the video decoder in use (MVD or software) is open */
 +    int sw;                     /* Old 3DS: decode with ffmpeg instead of MVD */
 +    int sw_drop_b;               /* far behind: leave out every B picture, referenced ones too */
++    volatile u32 ui_dec_us, ui_dec_n;   /* running totals for the status line */
++    double dec_ms;
 +    int sw_drained, sw_oom, sw_nomem, sw_dry;
 +    s32 main_prio;
 +    double sw_pts;              /* time of the picture mvd_emit publishes */
@@ -1174,7 +1496,7 @@ index 56d12bd..ae36b85 100644
      int pw, ph;                 /* padded coded size */
      int ow, oh;                 /* MVD output size */
      int vis_w, vis_h, ox, oy;   /* visible area on screen */
-@@ -610,6 +617,7 @@ static int video_setup(vp_ctx *c)
+@@ -610,6 +619,7 @@ static int video_setup(vp_ctx *c)
  {
      int w = c->vpar->width, h = c->vpar->height;
      if (w <= 0 || h <= 0 || w > 1920 || h > 720) return -1;
@@ -1182,7 +1504,7 @@ index 56d12bd..ae36b85 100644
      c->pw = round_up16(w); c->ph = round_up16(h);
      /* citro2d draws in 400x240 coordinates on the top screen also in wide mode (the 800 px
       * target just has twice the pixels across), so the layout is the same in both */
-@@ -640,6 +648,9 @@ static int video_setup(vp_ctx *c)
+@@ -640,6 +650,9 @@ static int video_setup(vp_ctx *c)
          vp_log("unsupported video geometry"); return -1;
      }
  
@@ -1192,7 +1514,7 @@ index 56d12bd..ae36b85 100644
      /* MVD's work buffer must hold every reference frame the stream may use, and the mvd module
       * does not check it. Size it like MVDSTD:CalculateWorkBufSize does with a
       * level: frame = macroblocks * 384 bytes, refs = the level's DPB limit / macroblocks (max 16),
-@@ -656,6 +667,7 @@ static int video_setup(vp_ctx *c)
+@@ -656,6 +669,7 @@ static int video_setup(vp_ctx *c)
      /* Never initialize MVD with less than its calculated requirement. */
      if (r) { vp_log("mvdstdInit failed: %08lx (needed %lu KB, linear free %lu KB)", r, (unsigned long)(need >> 10),
                      linearSpaceFree() / 1024); return -1; }
@@ -1200,7 +1522,7 @@ index 56d12bd..ae36b85 100644
      c->mvd_ok = 1;
      c->src_w = c->ow; c->src_h = c->oh;
      c->ntx = c->nty = 1;
-@@ -701,7 +713,7 @@ static int video_setup(vp_ctx *c)
+@@ -701,7 +715,7 @@ static int video_setup(vp_ctx *c)
                  st->bottom = 1.0f - (float)uh / c->th[a];
              }
      }
@@ -1209,7 +1531,7 @@ index 56d12bd..ae36b85 100644
      c->mvd_first = 1;
      c->need_key = 1;
      c->avcc = c->vpar->extradata && c->vpar->extradata_size > 0 && c->vpar->extradata[0] == 1;
-@@ -923,7 +935,7 @@ static int mvd_emit(vp_ctx *c)
+@@ -923,7 +937,7 @@ static int mvd_emit(vp_ctx *c)
      }
      /* no timestamp yet: label_queue gives the smallest pending pts when the display takes it */
      LightLock_Lock(&c->lock);
@@ -1218,7 +1540,7 @@ index 56d12bd..ae36b85 100644
      c->r_count++;
      LightLock_Unlock(&c->lock);
      if (__atomic_fetch_add(&c->frames_out, 1, __ATOMIC_RELAXED) == 0) vp_log("first frame decoded");
-@@ -969,8 +981,102 @@ static int pkt_disposable(vp_ctx *c, const AVPacket *p)
+@@ -969,8 +983,102 @@ static int pkt_disposable(vp_ctx *c, const AVPacket *p)
      return slices > 0;
  }
  
@@ -1321,7 +1643,7 @@ index 56d12bd..ae36b85 100644
      if (c->need_key) {
          if (!(p->flags & AV_PKT_FLAG_KEY)) return;
          c->need_key = 0;
-@@ -1202,7 +1308,7 @@ static void reader_thread(void *arg)
+@@ -1202,7 +1310,7 @@ static void reader_thread(void *arg)
  static void mvd_cleanup_thread(void *arg)
  {
      vp_ctx *c = arg;
@@ -1330,7 +1652,7 @@ index 56d12bd..ae36b85 100644
      c->mvd_ok = 0;
  }
  
-@@ -1211,6 +1317,13 @@ static void mvd_cleanup_thread(void *arg)
+@@ -1211,6 +1319,13 @@ static void mvd_cleanup_thread(void *arg)
  static int reset_mvd(vp_ctx *c)
  {
      state_store(&c->dphase, 7);
@@ -1344,7 +1666,7 @@ index 56d12bd..ae36b85 100644
      if (c->mvd_ok) { mvdstdExit(); c->mvd_ok = 0; }
      if (state_load(&c->quit)) return 0;
      Result r = mvdstdInit(MVDMODE_VIDEOPROCESSING, MVD_INPUT_H264,
-@@ -1243,7 +1356,15 @@ static AVPacket *catch_up_to_keyframe(vp_ctx *c, AVPacket *current)
+@@ -1243,7 +1358,15 @@ static AVPacket *catch_up_to_keyframe(vp_ctx *c, AVPacket *current)
          AVPacket *p = n->p;
          if (!(p->flags & AV_PKT_FLAG_KEY) || !p->data || p->size <= 0) continue;
          double pts = pkt_time(c, p, c->vtb);
@@ -1361,21 +1683,29 @@ index 56d12bd..ae36b85 100644
          if (pts < from + 0.25 || pts <= target_pts) continue;
          unsigned flags = h264_access_flags(p->data, p->size, c->nal_len);
          if (h264_can_restart(flags, c->avcc_has_parameters)) {
-@@ -1316,8 +1437,11 @@ static void decoder_thread(void *arg)
+@@ -1316,8 +1439,11 @@ static void decoder_thread(void *arg)
                      double late = state_load(&c->late_ms) / 1000.0;
                      if (late > 0.10) c->catching_up = 1;
                      else if (late < 0.03) c->catching_up = 0;
 -                    if (late > 1.0 && !c->need_key) p = catch_up_to_keyframe(c, p);
 -                    if (c->catching_up && !c->need_key && pkt_disposable(c, p)) {
-+                    if (late > 0.5) c->sw_drop_b = 1;
-+                    else if (late < 0.12) c->sw_drop_b = 0;
++                    if (late > 1.2) c->sw_drop_b = 1;
++                    else if (late < 0.4) c->sw_drop_b = 0;
 +                    if (late > (c->sw ? 2.0 : 1.0) && !c->need_key) p = catch_up_to_keyframe(c, p);
 +                    if (c->catching_up && !c->need_key &&
 +                        (pkt_disposable(c, p) || (c->sw && c->sw_drop_b && pkt_all_b(c, p)))) {
                          c->n_skipped_dec++;
                          past_keep(c, &c->pv, p);
                          p = NULL;
-@@ -1344,7 +1468,15 @@ static void decoder_thread(void *arg)
+@@ -1331,6 +1457,7 @@ static void decoder_thread(void *arg)
+                     video_decode(c, p);
+                     u64 dt = svcGetSystemTick() - d0 - (c->cp_sum - cp_before);   /* without the frame copies */
+                     c->dec_sum += dt; c->ndec++;
++                    c->ui_dec_us += (u32)(dt / (SYSCLOCK_ARM11 / 1000000)); c->ui_dec_n++;
+                     if (dt > c->dec_max) c->dec_max = dt;
+                     past_keep(c, &c->pv, p); did = 1; state_store(&c->dphase, 0);
+                 }
+@@ -1344,7 +1471,15 @@ static void decoder_thread(void *arg)
                  LightLock_Unlock(&c->lock);
                  if (empty && room) {
                      if (state_load(&c->key_wait)) { worker_fail(c); break; }
@@ -1392,7 +1722,7 @@ index 56d12bd..ae36b85 100644
                          state_store(&c->dphase, 5);
                          if (mvd_render_one(c)) {
                              c->eof_drained++;
-@@ -1360,7 +1492,7 @@ static void decoder_thread(void *arg)
+@@ -1360,7 +1495,7 @@ static void decoder_thread(void *arg)
              svcSleepThread(2000000);
          }
      }
@@ -1401,7 +1731,7 @@ index 56d12bd..ae36b85 100644
  }
  
  /* audio has its own thread (as in Core-2-Extreme's player): copying full-size video frames on
-@@ -1660,7 +1792,7 @@ static int do_seek(vp_ctx *c, double target)
+@@ -1660,7 +1795,7 @@ static int do_seek(vp_ctx *c, double target)
  int vp_debug;
  static void vp_av_log_cb(void *avcl, int level, const char *fmt, va_list vl)
  {
@@ -1410,7 +1740,7 @@ index 56d12bd..ae36b85 100644
      char b[400];
      vsnprintf(b, sizeof b, fmt, vl);
      size_t n = strlen(b);
-@@ -1871,11 +2003,15 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1871,11 +2006,15 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
  
      s32 prio = 0x30;
      svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
@@ -1427,7 +1757,7 @@ index 56d12bd..ae36b85 100644
      u64 t_open = osGetTime();
  
      vp_net_pool_begin();
-@@ -1943,12 +2079,20 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1943,12 +2082,20 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
              snprintf(err, errlen, "only available in %dx%d here - too big for the 3DS", c->vpar->width, c->vpar->height);
              goto out;
          }
@@ -1449,7 +1779,7 @@ index 56d12bd..ae36b85 100644
      }
      if (c->aidx >= 0) {
          AVStream *st = c->fmt->streams[c->aidx];
-@@ -1997,7 +2141,10 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1997,7 +2144,10 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
  
      {   /* use the free heap for packets: 3/4 read ahead, 1/4 kept behind for seeking back */
          size_t fr = heap_free();
@@ -1461,7 +1791,7 @@ index 56d12bd..ae36b85 100644
          c->cap_ahead = budget / 4 * 3;
          c->cap_past = budget - c->cap_ahead;
          vp_log("memory: heap %lu/%lu KB free, linear %lu KB free -> buffer %lu KB ahead, %lu KB behind",
-@@ -2031,19 +2178,19 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2031,19 +2181,19 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          c->stex_ok = 1;
      }
  
@@ -1486,7 +1816,7 @@ index 56d12bd..ae36b85 100644
      int sync_hold = 0;
      u64 last_picture_time = 0;
      double last_video_pts = NAN;
-@@ -2070,7 +2217,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2070,7 +2220,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          int failure = state_load(&c->fatal);
          if (failure) {
              snprintf(err, errlen, "%s", failure == MVD_STALLED ? "hardware video decoder stayed busy" :
@@ -1495,7 +1825,7 @@ index 56d12bd..ae36b85 100644
              break;
          }
          u64 it0 = svcGetSystemTick();
-@@ -2168,8 +2315,37 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2168,8 +2318,37 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          if (c->ndsp_ok) audio = audio_position(c);
          int aready = c->aidx < 0 || state_load(&c->audio_done) ||
                       audio_prebuffer_ready(audio.free_slots, audio.ahead);
@@ -1534,7 +1864,7 @@ index 56d12bd..ae36b85 100644
              late_set(c, 0); /* decoder-owned catch-up flags were reset while parked */
              if (c->ndsp_ok) ndspChnSetPaused(AUD_CH, false);
              wall0 = osGetTime();
-@@ -2297,8 +2473,9 @@ video_progress:
+@@ -2297,8 +2476,9 @@ video_progress:
                  }
                  if (c->ndsp_ok && !audio_tail) {
                      int hold = (sync_hold || !buffering) &&
@@ -1546,8 +1876,16 @@ index 56d12bd..ae36b85 100644
                      if (hold != sync_hold) {
                          sync_hold = hold;
                          ndspChnSetPaused(AUD_CH, sync_hold);
-@@ -2404,7 +2581,7 @@ video_progress:
+@@ -2402,12 +2582,19 @@ video_progress:
+             c->fps_drawn = (int)(c->fc_drawn * k + 0.5);
+             c->fps_new = (int)(c->fc_new * k + 0.5);
              c->fps_dec = (int)((state_load(&c->frames_out) - c->fc_dec0) * k + 0.5);
++            {
++                static u32 us0, n0;
++                u32 us = c->ui_dec_us, n = c->ui_dec_n;
++                c->dec_ms = n > n0 ? (us - us0) / 1000.0 / (n - n0) : 0;
++                us0 = us; n0 = n;
++            }
              c->fc_drawn = c->fc_new = 0; c->fc_dec0 = state_load(&c->frames_out); c->fps_t = now;
          }
 -        if (g_ui && g_ui->status && now - last_status >= 250) {
@@ -1555,3 +1893,19 @@ index 56d12bd..ae36b85 100644
              vp_state s = { shown_pts, duration, pq_span(c, &c->vq, c->vtb), buffering || sync_hold, paused,
                             c->vpar ? c->vpar->width : 0, c->vpar ? c->vpar->height : 0, vcodec, kbps };
              s.fps_drawn = c->fps_drawn; s.fps_new = c->fps_new; s.fps_dec = c->fps_dec;
++            s.dec_ms = c->dec_ms;
+             s.seek_to = -1;
+             if (skip_t) s.seek_to = fmax(0, fmin(duration - 1, shown_pts + skip_sum));
+             g_ui->status(title, &s);
+diff --git a/vp/vp.h b/vp/vp.h
+index 9cc6bd5..41e947e 100644
+--- a/vp/vp.h
++++ b/vp/vp.h
+@@ -29,6 +29,7 @@ typedef struct {
+     const char *codec;
+     double net_kbps;
+     int fps_drawn, fps_new, fps_dec;   /* last second: frames drawn, of them a changed picture, decoded */
++    double dec_ms;               /* last second: decoder time per picture */
+     double seek_to;              /* L/R presses being added up: where it will jump (< 0: none) */
+ } vp_state;
+ 
