@@ -1,0 +1,803 @@
+diff --git a/3ds/ani3ds.rsf b/3ds/ani3ds.rsf
+index c73c342..012b032 100644
+--- a/3ds/ani3ds.rsf
++++ b/3ds/ani3ds.rsf
+@@ -93,6 +93,7 @@ AccessControlInfo:
+     GetSystemTick: 40
+     ConnectToPort: 45
+     SendSyncRequest: 50
++    GetThreadId: 55
+     GetResourceLimit: 56
+     GetResourceLimitLimitValues: 57
+     GetResourceLimitCurrentValues: 58
+diff --git a/Makefile b/Makefile
+index 1ff33e6..1703eac 100644
+--- a/Makefile
++++ b/Makefile
+@@ -14,11 +14,11 @@ ARCH      := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+ CFLAGS    := -std=gnu11 -O2 -g -ffunction-sections -fdata-sections $(ARCH) -D__3DS__ -DNDEBUG -D_GNU_SOURCE \
+              -I$(DEVKITPRO)/libctru/include -I$(DEVKITPRO)/portlibs/3ds/include -Isrc -Ivp -I$(FFMPEG)/include \
+              -Wall -Wno-unused-parameter -Wno-format-truncation
+-LDFLAGS   := -specs=3dsx.specs -g $(ARCH) -Wl,--gc-sections -Wl,--wrap=mbedtls_ssl_handshake -Wl,-Map,$(OUT)/ani3ds.map \
++LDFLAGS   := -specs=3dsx.specs -g $(ARCH) -Wl,--gc-sections -Wl,--wrap=mbedtls_ssl_handshake -Wl,--wrap=__system_allocateHeaps -Wl,-Map,$(OUT)/ani3ds.map \
+              -L$(DEVKITPRO)/portlibs/3ds/lib -L$(DEVKITPRO)/libctru/lib
+ LIBS      := -L$(FFMPEG)/lib -lavformat -lavcodec -lswresample -lavutil -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lturbojpeg -lpng16 -lz -lcitro2d -lcitro3d -lctru -lm
+ 
+-SRC       := src/main3ds.c src/tls_check.c src/gui.c src/gx.c src/img.c src/net.c src/js.c src/scrape.c src/subs.c src/overlay.c src/letter.c src/panel.c src/aniskip.c src/download.c src/download_power.c src/download_hls.c src/download_pack.c src/download_store.c vp/vp.c vp/vp_net.c
++SRC       := src/main3ds.c src/tls_check.c src/gui.c src/gx.c src/img.c src/net.c src/js.c src/scrape.c src/subs.c src/overlay.c src/letter.c src/panel.c src/aniskip.c src/download.c src/download_power.c src/download_hls.c src/download_pack.c src/download_store.c vp/vp.c vp/swdec.c vp/vp_net.c
+ OBJ       := $(patsubst %.c,$(OUT)/%.o,$(notdir $(SRC)))
+ vpath %.c src vp
+ 
+@@ -47,6 +47,17 @@ $(OUT)/ani3ds.3dsx: $(OUT)/ani3ds.elf $(OUT)/ani3ds.smdh $(OUT)/romfs/ca-bundle
+ $(OUT)/ani3ds.cia: $(OUT)/ani3ds.elf $(OUT)/ani3ds.smdh $(OUT)/ani3ds.bnr $(OUT)/romfs/ca-bundle 3ds/ani3ds.rsf
+ 	cd $(OUT) && $(MAKEROM) -f cia -elf ani3ds.elf -rsf "$(abspath 3ds/ani3ds.rsf)" -icon ani3ds.smdh -banner ani3ds.bnr -o ani3ds.cia
+ 
++# Old 3DS: the same program without the MVD module, which does not exist there (the title would
++# not start with it as a dependency), plus the camera module, which hosts the Y2R converter.
++$(OUT)/ani3ds-old.rsf: 3ds/ani3ds.rsf
++	sed -e 's/^  Title  .*/  Title                   : ani3dso/' -e 's/CTR-P-ANI3/CTR-P-ANIO/' -e 's/0xA3D51/0xA3D52/' \
++	    -e 's/^   - mvd:STD/   - y2r:u/' -e 's/^    mvd: .*/    camera: 0x0004013000001602/' \
++	    -e 's/^  MaxCpu .*/  MaxCpu                        : 0/' $< > $@
++$(OUT)/ani3ds-old.smdh: 3ds/icon.png
++	$(TOOLS)/smdhtool --create "ani3ds (Old 3DS)" "ani-cli for the Old 3DS" "ani3ds" $< $@
++$(OUT)/ani3ds-old.cia: $(OUT)/ani3ds.elf $(OUT)/ani3ds-old.smdh $(OUT)/ani3ds.bnr $(OUT)/romfs/ca-bundle $(OUT)/ani3ds-old.rsf
++	cd $(OUT) && $(MAKEROM) -f cia -elf ani3ds.elf -rsf ani3ds-old.rsf -icon ani3ds-old.smdh -banner ani3ds.bnr -o ani3ds-old.cia
++
+ linux-test:
+ 	@mkdir -p $(OUT)
+ 	gcc -O1 -g -Wall -Wextra -Isrc -o $(OUT)/download-retry-test test/test_download_retry.c
+diff --git a/deps/build-ffmpeg.sh b/deps/build-ffmpeg.sh
+index 3ea0314..669d2b0 100755
+--- a/deps/build-ffmpeg.sh
++++ b/deps/build-ffmpeg.sh
+@@ -19,7 +19,7 @@ cd "$SRC"
+   --extra-cflags="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -D__3DS__ -std=gnu11 -Wno-error=incompatible-pointer-types -fno-strict-aliasing -O2 -ffunction-sections -fdata-sections" \
+   --extra-ldflags="-specs=3dsx.specs -mfloat-abi=hard -mtp=soft -L$DEVKITPRO/libctru/lib" --extra-libs="-lctru -lm" \
+   --disable-everything --disable-programs --disable-doc --disable-avdevice --disable-postproc --disable-swscale \
+-  --disable-network --disable-pthreads --disable-w32threads --disable-os2threads --disable-asm --enable-inline-asm \
++  --disable-network --enable-pthreads --disable-w32threads --disable-os2threads --enable-inline-asm --disable-neon \
+   --enable-vfp --enable-armv5te --enable-armv6 --disable-debug --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
+   --enable-avformat --enable-avcodec --enable-swresample --disable-avfilter \
+   --enable-demuxer=hls,mpegts,mov,aac,mp3,flv,mpegtsraw \
+diff --git a/src/gui.c b/src/gui.c
+index a9719c3..01c2894 100644
+--- a/src/gui.c
++++ b/src/gui.c
+@@ -939,6 +939,7 @@ static void update_cancel(void)
+ 
+ static void update_tick(void)
+ {
++    if (g_old3ds) return;   /* the official releases do not start on an Old 3DS */
+     static int attempted;
+     static u64 due;
+     if (g_tab != TAB_HOME || g_in_show || g_qthread || g_quit_gui || g_switch) {
+@@ -1122,7 +1123,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+         snprintf(g_sub_lang, sizeof g_sub_lang, "%s", g_site_langs[next].lang);
+         break;
+     }
+-    case ST_MAXQ: g_maxq = v == 2 ? quality_toggle(g_maxq) : v ? 720 : 480; break;
++    case ST_MAXQ: g_maxq = v == 2 ? quality_toggle(g_maxq) : v ? quality_hi() : quality_lo(); break;
+     case ST_WIDE: g_wide = v == 2 ? !g_wide : v; gx_set_wide(g_wide); break;
+     case ST_SUBSIZE:
+         overlay_set_size(v == 2 ? 100 : g_subsize + v * 25);
+@@ -1136,7 +1137,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+         }
+         break;
+     case ST_DLQ:
+-        g_dl_quality=v==2?quality_toggle(g_dl_quality):v?720:480;
++        g_dl_quality=v==2?quality_toggle(g_dl_quality):v?quality_hi():quality_lo();
+         break;
+     case ST_DLPAR:
+         g_dl_parallel=v==2?4:g_dl_parallel+v;
+@@ -1302,7 +1303,7 @@ static void top_settings(void)
+     float y = 30;
+     gx_text(16, y, S_TITLE, RGB(C_TEXT), "ani3ds " VERSION);
+     y += gx_line_h(S_TITLE);
+-    gx_text(16, y, S_SMALL, RGB(C_SUB), "ani-cli for the New 3DS \xc2\xb7 source: miruro.cx \xc2\xb7 GPL-3.0");
++    gx_text(16, y, S_SMALL, RGB(C_SUB), "ani-cli for the 3DS \xc2\xb7 source: miruro.cx \xc2\xb7 GPL-3.0");
+     y += gx_line_h(S_SMALL) + 10;
+     static const char *const help[] = {
+         "Browsing", "A open, B back, L / R tabs, X search",
+@@ -1595,7 +1596,7 @@ static void bot_settings(void)
+             hit(x + 40, y, 44, 22, H_SET, i << 4 | 4);
+             hit(x + 84, y, 40, 22, H_SET, i << 4 | 3);
+             break;
+-        case ST_MAXQ: seg2(x, y, 62, "480p", "720p", g_maxq == 480, i); break;
++        case ST_MAXQ: seg2(x, y, 62, g_old3ds ? "360p" : "480p", g_old3ds ? "480p" : "720p", g_maxq == quality_lo(), i); break;
+         case ST_WIDE: seg2(x, y, 62, "400 px", "800 px", !g_wide, i); break;
+         case ST_SUBSIZE: {
+             char t[16];
+@@ -1611,7 +1612,7 @@ static void bot_settings(void)
+         }
+         case ST_PICS: seg2(x, y, 62, "On", "Off", g_pics, i); break;
+         case ST_LOG: seg2(x, y, 62, "On", "Off", vp_debug, i); break;
+-        case ST_DLQ: seg2(x,y,62,"480p","720p",g_dl_quality==480,i);break;
++        case ST_DLQ: seg2(x,y,62,g_old3ds?"360p":"480p",g_old3ds?"480p":"720p",g_dl_quality==quality_lo(),i);break;
+         case ST_DLPAR: {
+             char t[20];
+             snprintf(t,sizeof t,"%d",g_dl_parallel);
+diff --git a/src/img.c b/src/img.c
+index f4e3549..937c075 100644
+--- a/src/img.c
++++ b/src/img.c
+@@ -13,6 +13,7 @@
+ 
+ #define NENT 200
+ #define NWORK 2
++extern int g_old3ds;
+ #define TEX_BUDGET (10u << 20)   /* GPU copies (linear memory) */
+ #define RAW_BUDGET (3u << 20)    /* downloaded files kept in the heap for re-decoding */
+ #define FADE_MS 180
+@@ -412,7 +413,7 @@ int img_poll(void)
+             n++;
+         }
+     }
+-    while (g_tex > TEX_BUDGET) {   /* GPU copies not drawn in the last frames, oldest first */
++    while (g_tex > (g_old3ds ? TEX_BUDGET / 4 * 3 : TEX_BUDGET)) {   /* GPU copies not drawn in the last frames, oldest first */
+         ent_t *o = NULL;
+         for (int i = 0; i < NENT; i++) {
+             ent_t *e = &g_e[i];
+diff --git a/src/main3ds.c b/src/main3ds.c
+index 782494f..66996bd 100644
+--- a/src/main3ds.c
++++ b/src/main3ds.c
+@@ -68,6 +68,7 @@ int g_subs_on = 1;
+ int g_dl_quality=QUALITY_DEFAULT, g_dl_parallel=4, g_dl_eco=0, g_qpaused=0;
+ int g_dl_lid=1, g_dl_led=1;
+ int g_maxq = QUALITY_DEFAULT;        /* largest stream height to pick when smaller ones exist */
++int g_old3ds;                   /* no MVD: software video, lower qualities */
+ int g_wide = 1;                 /* 800 px top screen (videos and the graphical interface) */
+ int g_subsize = 100;     /* subtitle size in percent (D-pad up/down while playing) */
+ int g_bot_off;                  /* bottom screen backlight off (SELECT) */
+@@ -380,18 +381,24 @@ void save_config(void)
+ {
+     FILE *f = fopen(DIR "/config.txt", "w");
+     if (!f) return;
+-    fprintf(f, "mode=%s\nsubs=%d\nmaxq=%d\nwide=%d\nsubsize=%d\nui=%s\npics=%d\nvol=%d\nsublang=%s\nlogging=%d\nsubpos=%d\nautoskip=%d\ndlq=%d\ndlpar=%d\ndleco=%d\ndlpaused=%d\ndllid=%d\ndlled=%d\n",
+-            g_mode, g_subs_on, g_maxq, g_wide, g_subsize, g_ui_text ? "text" : "gui", g_pics, vp_gain, g_sub_lang, vp_debug, overlay_position(), g_autoskip,g_dl_quality,g_dl_parallel,g_dl_eco,g_qpaused,g_dl_lid,g_dl_led);
++    const char *o = g_old3ds ? "old" : "";   /* own keys: the SD card may move between models */
++    fprintf(f, "mode=%s\nsubs=%d\n%smaxq=%d\n%swide=%d\nsubsize=%d\nui=%s\npics=%d\nvol=%d\nsublang=%s\nlogging=%d\nsubpos=%d\nautoskip=%d\n%sdlq=%d\ndlpar=%d\ndleco=%d\ndlpaused=%d\ndllid=%d\ndlled=%d\n",
++            g_mode, g_subs_on, o, g_maxq, o, g_wide, g_subsize, g_ui_text ? "text" : "gui", g_pics, vp_gain, g_sub_lang, vp_debug, overlay_position(), g_autoskip,o,g_dl_quality,g_dl_parallel,g_dl_eco,g_qpaused,g_dl_lid,g_dl_led);
+     fclose(f);
+ }
+ 
+ static void load_config(void)
+ {
++    if (g_old3ds) { g_maxq = g_dl_quality = quality_lo(); g_wide = 0; }
+     FILE *f = fopen(DIR "/config.txt", "r");
+     if (!f) return;
+     char l[128];
+     int logging = 0;
+     while (fgets(l, sizeof l, f)) {
++        if (g_old3ds) {
++            if (!strncmp(l, "old", 3)) memmove(l, l + 3, strlen(l + 3) + 1);
++            else if (!strncmp(l, "maxq=", 5) || !strncmp(l, "dlq=", 4) || !strncmp(l, "wide=", 5)) continue;
++        }
+         if (!strncmp(l, "mode=dub", 8)) strcpy(g_mode, "dub");
+         if (!strncmp(l, "mode=sub", 8)) strcpy(g_mode, "sub");
+         if (!strncmp(l, "subs=", 5)) g_subs_on = atoi(l + 5) != 0;
+@@ -747,6 +754,7 @@ static volatile int g_lastlog_new;
+ static int g_l2;
+ static void cpu_config(void)
+ {
++    if (g_old3ds) return;
+     FILE *f = fopen(DIR "/nol2", "r");
+     g_l2 = f == NULL;
+     if (f) fclose(f);
+@@ -962,6 +970,17 @@ static void video_screens(const episode_t *e)
+     panel_open(e->num, &times);
+ }
+ 
++/* An Old 3DS prefers 360p, but where a show only exists in 480p a slower picture beats none. */
++static int pick_source(char *err, size_t errlen)
++{
++    int h[64], n = g_nsrc < 64 ? g_nsrc : 64;
++    for (int i = 0; i < n; i++) h[i] = g_src[i].height;
++    int k = ani_pick(g_src, g_nsrc, g_maxq, err, errlen);
++    if (k != -1 || !g_old3ds || g_maxq >= quality_hi()) return k;
++    for (int i = 0; i < n; i++) if (g_src[i].height == -1) g_src[i].height = h[i] == -1 ? 0 : h[i];
++    return ani_pick(g_src, g_nsrc, quality_hi(), err, errlen);
++}
++
+ /* resolve + play episode index ei; returns 0 played, 1 next requested/finished, <0 error */
+ int play_episode(int ei, char *msg, size_t msglen)
+ {
+@@ -1019,7 +1038,7 @@ int play_episode(int ei, char *msg, size_t msglen)
+             }
+             busy("checking streams");
+             u64 pick_start = osGetTime();
+-            int k = ani_pick(g_src, g_nsrc, g_maxq, err, sizeof err);
++            int k = pick_source(err, sizeof err);
+             app_log("startup stream checks %lums (result %d)", (unsigned long)(osGetTime() - pick_start), k);
+             if (k == -2) { logf_("checking more listed servers\n"); continue; }
+             if (k < 0) { snprintf(msg, msglen, "Episode %s: %s", e->num, err); return -1; }
+@@ -1200,7 +1219,7 @@ int play_download(const download_entry *entry, int has_next, char *msg, size_t m
+         g_pos=resume;
+         g_next_req=g_woke=g_asleep=g_reopen=0;
+         vp_wide=g_wide;
+-        vp_max_h=720;
++        vp_max_h=quality_hi();
+         vp_master_text=vp_master_url=NULL;
+         vp_origin[0]=0;
+         vp_start_at=resume;
+@@ -1518,6 +1537,9 @@ int main(int argc, char **argv)
+     mkdir("sdmc:/3ds", 0777);
+     mkdir(DIR, 0777);
+     romfsInit();
++    bool n3ds = false;
++    APT_CheckNew3DS(&n3ds);
++    g_old3ds = !n3ds;
+     load_config();
+     static aptHookCookie cpu_cookie;
+     cpu_config();
+@@ -1526,10 +1548,8 @@ int main(int argc, char **argv)
+ 
+     consoleSelect(&bot);
+     printf("ani3ds starting...\n");
+-    bool n3ds = false;
+-    APT_CheckNew3DS(&n3ds);
+-    if (!n3ds) printf("\x1b[31mThis is not a New 3DS: video needs the\nNew 3DS hardware decoder.\x1b[0m\n");
+-    size_t soc_size=SOC_SIZE;
++    if (g_old3ds) printf("Old 3DS: software video (360p best)\n");
++    size_t soc_size=g_old3ds?0x200000:SOC_SIZE;
+     u32 *socbuf = memalign(0x1000, soc_size);
+     Result rc = socbuf ? socInit(socbuf, soc_size) : -1;
+     if (R_FAILED(rc)) {
+diff --git a/src/quality.h b/src/quality.h
+index d6ed6f4..519ce04 100644
+--- a/src/quality.h
++++ b/src/quality.h
+@@ -3,14 +3,23 @@
+ 
+ enum { QUALITY_DEFAULT = 480 };
+ 
++/* The Old 3DS decodes in software: 360p plays, 480p is the most it can attempt. */
++#ifdef __3DS__
++extern int g_old3ds;
++#else
++#define g_old3ds 0
++#endif
++static inline int quality_lo(void) { return g_old3ds ? 360 : QUALITY_DEFAULT; }
++static inline int quality_hi(void) { return g_old3ds ? 480 : 720; }
++
+ static inline int quality_toggle(int height)
+ {
+-    return height == 720 ? QUALITY_DEFAULT : 720;
++    return height == quality_hi() ? quality_lo() : quality_hi();
+ }
+ 
+ /* Retired lower presets and missing settings use the New 3DS default. */
+ static inline int quality_load(int height)
+ {
+-    return height >= 720 ? 720 : QUALITY_DEFAULT;
++    return height >= quality_hi() ? quality_hi() : quality_lo();
+ }
+ #endif
+diff --git a/vp/playback_sync.h b/vp/playback_sync.h
+index 5e9cd43..8acd59e 100644
+--- a/vp/playback_sync.h
++++ b/vp/playback_sync.h
+@@ -13,4 +13,13 @@ static inline int playback_hold_audio(int holding, double clock, double shown,
+     return clock - shown > fmax(threshold, 2 * frame_interval);
+ }
+ 
++/* Old 3DS: the picture often runs a little late in busy scenes and catches up by leaving
++ * out frames or at the next keyframe. Keep the sound smooth unless it is hopelessly behind. */
++static inline int playback_hold_audio_sw(int holding, double clock, double shown,
++                                         double next, int video_ended)
++{
++    if (video_ended || !isfinite(shown) || next > clock + 0.02) return 0;
++    return clock - shown > (holding ? 0.8 : 3.0);
++}
++
+ #endif
+diff --git a/vp/swdec.c b/vp/swdec.c
+new file mode 100644
+index 0000000..8fd9314
+--- /dev/null
++++ b/vp/swdec.c
+@@ -0,0 +1,184 @@
++/* see swdec.h */
++#include <stdlib.h>
++#include <string.h>
++#include <errno.h>
++#include <pthread.h>
++#include "swdec.h"
++#include "vp.h"
++
++/* This ffmpeg tree renames its pthread calls to custom_pthread_* (compat/custom_pthread.h) and
++ * leaves them to the application. newlib's own would put every thread on core 0; here the video
++ * workers are spread over both cores. The rest is newlib's (on libctru's locks). */
++static int g_spread;            /* > 0 while avcodec_open2 creates the decoder's workers */
++static s32 g_prio;
++
++int custom_pthread_create(pthread_t *out, const pthread_attr_t *attr, void *(*fn)(void *), void *arg)
++{
++    (void)attr;
++    s32 prio = 0x30;
++    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
++    int core = -2;
++    if (g_spread > 0) {
++        core = g_spread++ & 1 ? 1 : -2;
++        /* on the app core below the display loop and the network, which need little but on time */
++        prio = core == 1 ? g_prio : g_prio + 2;
++    }
++    Thread t = threadCreate((ThreadFunc)(void (*)(void))fn, arg, 128 * 1024, prio, core, false);
++    if (t && core == 1) vp_log("video worker on core 1");
++    if (!t && core == 1) {
++        vp_log("video worker: core 1 refused, using the app core");
++        t = threadCreate((ThreadFunc)(void (*)(void))fn, arg, 128 * 1024, g_prio + 2, -2, false);
++    }
++    if (!t) return EAGAIN;
++    *out = (pthread_t)t;
++    return 0;
++}
++int custom_pthread_join(pthread_t th, void **ret)
++{
++    Thread t = (Thread)th;
++    if (threadJoin(t, U64_MAX)) return EINVAL;
++    threadFree(t);
++    if (ret) *ret = NULL;
++    return 0;
++}
++int custom_pthread_detach(pthread_t t) { threadDetach((Thread)t); return 0; }
++int custom_pthread_mutex_init(pthread_mutex_t *m, const pthread_mutexattr_t *a) { return pthread_mutex_init(m, a); }
++int custom_pthread_mutex_destroy(pthread_mutex_t *m) { return pthread_mutex_destroy(m); }
++int custom_pthread_mutex_lock(pthread_mutex_t *m) { return pthread_mutex_lock(m); }
++int custom_pthread_mutex_trylock(pthread_mutex_t *m) { return pthread_mutex_trylock(m); }
++int custom_pthread_mutex_unlock(pthread_mutex_t *m) { return pthread_mutex_unlock(m); }
++int custom_pthread_cond_init(pthread_cond_t *c, const pthread_condattr_t *a) { return pthread_cond_init(c, a); }
++int custom_pthread_cond_destroy(pthread_cond_t *c) { return pthread_cond_destroy(c); }
++int custom_pthread_cond_wait(pthread_cond_t *c, pthread_mutex_t *m) { return pthread_cond_wait(c, m); }
++int custom_pthread_cond_timedwait(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *t) { return pthread_cond_timedwait(c, m, t); }
++int custom_pthread_cond_signal(pthread_cond_t *c) { return pthread_cond_signal(c); }
++int custom_pthread_cond_broadcast(pthread_cond_t *c) { return pthread_cond_broadcast(c); }
++int custom_pthread_once(pthread_once_t *o, void (*fn)(void)) { return pthread_once(o, fn); }
++
++/* Old 3DS: 64 MB in all. libctru gives half to linear memory, where the menus need about 10 MB
++ * and the player about 9; the decoder's reference pictures (up to 15 MB at 480p) are in the
++ * other half. Give the difference to the heap. The New 3DS keeps libctru's split. */
++#define SW_LINEAR_HEAP (15u << 20)
++extern u32 __ctru_linear_heap_size;
++void __real___system_allocateHeaps(void);
++void __wrap___system_allocateHeaps(void)
++{
++    if (osGetMemRegionSize(MEMREGION_APPLICATION) <= (64u << 20)) __ctru_linear_heap_size = SW_LINEAR_HEAP;
++    __real___system_allocateHeaps();
++}
++
++static int get_buffer(AVCodecContext *x, AVFrame *f, int flags)
++{
++    int rc = avcodec_default_get_buffer2(x, f, flags);
++    if (rc < 0) ((swdec *)x->opaque)->oom = 1;
++    return rc;
++}
++
++int swdec_open(swdec *d, const AVCodecParameters *par, AVRational tb, s32 main_prio)
++{
++    memset(d, 0, sizeof *d);
++    d->matrix = -1;
++    const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_H264);
++    if (!codec) return -1;
++    d->ctx = avcodec_alloc_context3(codec);
++    d->frame = av_frame_alloc();
++    if (!d->ctx || !d->frame || avcodec_parameters_to_context(d->ctx, par) < 0) goto fail;
++    d->ctx->pkt_timebase = tb;
++    d->ctx->thread_count = 2;
++    d->ctx->thread_type = FF_THREAD_FRAME;
++    d->ctx->opaque = d;
++    d->ctx->get_buffer2 = get_buffer;
++    if (par->height > 240) {
++        d->ctx->flags2 |= AV_CODEC_FLAG2_FAST;
++        d->ctx->skip_loop_filter = AVDISCARD_NONKEY;   /* about a quarter of the decoding time */
++    }
++    Result r = APT_SetAppCpuTimeLimit(SW_SYSCORE_PERCENT);
++    if (R_FAILED(r)) r = APT_SetAppCpuTimeLimit(30);
++    if (R_FAILED(r)) vp_log("core 1 time limit refused %08lx", (unsigned long)r);
++    g_prio = main_prio;
++    g_spread = 1;
++    int rc = avcodec_open2(d->ctx, codec, NULL);
++    g_spread = 0;
++    if (rc < 0) { vp_log("software decoder: open failed (%d)", rc); goto fail; }
++    r = y2rInit();
++    if (R_FAILED(r)) { vp_log("y2rInit failed %08lx", (unsigned long)r); goto fail; }
++    d->y2r_ok = 1;
++    Y2RU_StopConversion();
++    if (R_FAILED(Y2RU_SetTransferEndInterrupt(true)) || R_FAILED(Y2RU_GetTransferEndEvent(&d->done))) {
++        vp_log("y2r: no transfer event");
++        goto fail;
++    }
++    vp_log("software decoder: %d thread(s), type %d", d->ctx->thread_count, d->ctx->active_thread_type);
++    return 0;
++fail:
++    swdec_close(d);
++    return -1;
++}
++
++void swdec_close(swdec *d)
++{
++    if (d->ctx) avcodec_free_context(&d->ctx);
++    if (d->frame) av_frame_free(&d->frame);
++    if (d->y2r_ok) {
++        Y2RU_StopConversion();
++        y2rExit();
++    }
++    memset(d, 0, sizeof *d);
++}
++
++static int y2r_setup(swdec *d, int matrix, int w, int h)
++{
++    if (d->matrix == matrix) return 0;
++    Y2RU_ConversionParams p = {
++        .input_format = INPUT_YUV420_INDIV_8, .output_format = OUTPUT_RGB_16_565,
++        .rotation = ROTATION_NONE, .block_alignment = BLOCK_LINE,
++        .input_line_width = w, .input_lines = h,
++        .standard_coefficient = matrix, .alpha = 0xff,
++    };
++    Result r = Y2RU_SetConversionParams(&p);
++    if (R_FAILED(r)) { vp_log("y2r: parameters refused %08lx", (unsigned long)r); return -1; }
++    d->matrix = matrix;
++    return 0;
++}
++
++int swdec_convert(swdec *d, const AVFrame *f, u16 *dst, int w, int h)
++{
++    if (f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) {
++        vp_log("software decoder: pixel format %d not supported", f->format);
++        return -1;
++    }
++    int ys = f->linesize[0], cs = f->linesize[1], full = f->color_range == AVCOL_RANGE_JPEG || f->format == AV_PIX_FMT_YUVJ420P;
++    if (ys < w || cs < w / 2 || f->linesize[2] != cs || ys > 0x7000) return -1;
++    int bt709 = f->colorspace == AVCOL_SPC_BT709;
++    int matrix = full ? (bt709 ? COEFFICIENT_ITU_R_BT_709 : COEFFICIENT_ITU_R_BT_601)
++                      : (bt709 ? COEFFICIENT_ITU_R_BT_709_SCALING : COEFFICIENT_ITU_R_BT_601_SCALING);
++    /* the DMA reads memory, not the CPU's cache */
++    svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)f->data[0], ys * h);
++    svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)f->data[1], cs * h / 2);
++    svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)f->data[2], cs * h / 2);
++    for (int attempt = 0; attempt < 2; attempt++) {
++        Result r = 0;
++        if (y2r_setup(d, matrix, w, h)) return -1;
++        svcClearEvent(d->done);
++        if (R_FAILED(r = Y2RU_SetSendingY(f->data[0], w * h, w, ys - w)) ||
++            R_FAILED(r = Y2RU_SetSendingU(f->data[1], w * h / 4, w / 2, cs - w / 2)) ||
++            R_FAILED(r = Y2RU_SetSendingV(f->data[2], w * h / 4, w / 2, cs - w / 2)) ||
++            R_FAILED(r = Y2RU_SetReceiving(dst, w * h * 2, w * 2 * 8, 0)) ||
++            R_FAILED(r = Y2RU_StartConversion())) {
++            vp_log("y2r: conversion refused %08lx", (unsigned long)r);
++            return -1;
++        }
++        /* the event is documented to fire early, or (rarely) never: the busy flag decides */
++        svcWaitSynchronization(d->done, 60000000LL);
++        bool busy = true;
++        for (int i = 0; i < 40; i++) {
++            if (R_FAILED(Y2RU_IsBusyConversion(&busy)) || !busy) break;
++            svcSleepThread(1000000);
++        }
++        if (!busy) return 0;
++        vp_log("y2r: conversion stuck, trying again");
++        Y2RU_StopConversion();
++        d->matrix = -1;
++    }
++    return -1;
++}
+diff --git a/vp/swdec.h b/vp/swdec.h
+new file mode 100644
+index 0000000..5841a01
+--- /dev/null
++++ b/vp/swdec.h
+@@ -0,0 +1,24 @@
++/* Software H.264 for the Old 3DS, which has no MVD: ffmpeg on both ARM11 cores
++ * (frame threads), then the Y2R hardware turns the picture into RGB565. */
++#ifndef ANI3DS_SWDEC_H
++#define ANI3DS_SWDEC_H
++#include <3ds.h>
++#include "libavcodec/avcodec.h"
++
++#define SW_MAX_W 1024           /* Y2R line limit, and one texture */
++#define SW_MAX_H 480
++#define SW_SYSCORE_PERCENT 70   /* the rest of core 1 belongs to the system (Wi-Fi, input) */
++
++typedef struct {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    int y2r_ok, matrix;
++    Handle done;
++    volatile int oom;           /* a picture buffer could not be allocated */
++} swdec;
++
++int  swdec_open(swdec *d, const AVCodecParameters *par, AVRational tb, s32 main_prio);
++void swdec_close(swdec *d);
++/* pw x ph (multiples of 16) pixels of f into dst (linear RGB565); 0 = ok */
++int  swdec_convert(swdec *d, const AVFrame *f, u16 *dst, int pw, int ph);
++#endif
+diff --git a/vp/vp.c b/vp/vp.c
+index 56d12bd..5c88d0d 100644
+--- a/vp/vp.c
++++ b/vp/vp.c
+@@ -28,6 +28,7 @@
+ #include <citro2d.h>
+ #include "vp.h"
+ #include "overlay.h"
++#include "swdec.h"
+ 
+ #define TOP_W 400
+ #define TOP_H 240
+@@ -96,7 +97,12 @@ typedef struct {
+ 
+     /* video */
+     AVCodecParameters *vpar;
+-    int mvd_ok, mvd_first, need_key;
++    int mvd_ok, mvd_first, need_key;   /* mvd_ok: the video decoder in use (MVD or software) is open */
++    int sw;                     /* Old 3DS: decode with ffmpeg instead of MVD */
++    int sw_drained, sw_oom, sw_nomem, sw_dry;
++    s32 main_prio;
++    double sw_pts;              /* time of the picture mvd_emit publishes */
++    swdec swd;
+     int pw, ph;                 /* padded coded size */
+     int ow, oh;                 /* MVD output size */
+     int vis_w, vis_h, ox, oy;   /* visible area on screen */
+@@ -610,6 +616,7 @@ static int video_setup(vp_ctx *c)
+ {
+     int w = c->vpar->width, h = c->vpar->height;
+     if (w <= 0 || h <= 0 || w > 1920 || h > 720) return -1;
++    if (c->sw && (round_up16(w) > SW_MAX_W || round_up16(h) > SW_MAX_H)) return -1;
+     c->pw = round_up16(w); c->ph = round_up16(h);
+     /* citro2d draws in 400x240 coordinates on the top screen also in wide mode (the 800 px
+      * target just has twice the pixels across), so the layout is the same in both */
+@@ -640,6 +647,9 @@ static int video_setup(vp_ctx *c)
+         vp_log("unsupported video geometry"); return -1;
+     }
+ 
++    if (c->sw) {
++        if (swdec_open(&c->swd, c->vpar, c->fmt->streams[c->vidx]->time_base, c->main_prio)) return -1;
++    } else {
+     /* MVD's work buffer must hold every reference frame the stream may use, and the mvd module
+      * does not check it. Size it like MVDSTD:CalculateWorkBufSize does with a
+      * level: frame = macroblocks * 384 bytes, refs = the level's DPB limit / macroblocks (max 16),
+@@ -656,6 +666,7 @@ static int video_setup(vp_ctx *c)
+     /* Never initialize MVD with less than its calculated requirement. */
+     if (r) { vp_log("mvdstdInit failed: %08lx (needed %lu KB, linear free %lu KB)", r, (unsigned long)(need >> 10),
+                     linearSpaceFree() / 1024); return -1; }
++    }
+     c->mvd_ok = 1;
+     c->src_w = c->ow; c->src_h = c->oh;
+     c->ntx = c->nty = 1;
+@@ -701,7 +712,7 @@ static int video_setup(vp_ctx *c)
+                 st->bottom = 1.0f - (float)uh / c->th[a];
+             }
+     }
+-    mvdstdGenerateDefaultConfig(&c->cfg, c->pw, c->ph, c->ow, c->oh, NULL, NULL, NULL);
++    if (!c->sw) mvdstdGenerateDefaultConfig(&c->cfg, c->pw, c->ph, c->ow, c->oh, NULL, NULL, NULL);
+     c->mvd_first = 1;
+     c->need_key = 1;
+     c->avcc = c->vpar->extradata && c->vpar->extradata_size > 0 && c->vpar->extradata[0] == 1;
+@@ -923,7 +934,7 @@ static int mvd_emit(vp_ctx *c)
+     }
+     /* no timestamp yet: label_queue gives the smallest pending pts when the display takes it */
+     LightLock_Lock(&c->lock);
+-    c->ring_pts[slot] = PTS_UNSET;
++    c->ring_pts[slot] = c->sw ? c->sw_pts : PTS_UNSET;
+     c->r_count++;
+     LightLock_Unlock(&c->lock);
+     if (__atomic_fetch_add(&c->frames_out, 1, __ATOMIC_RELAXED) == 0) vp_log("first frame decoded");
+@@ -969,8 +980,71 @@ static int pkt_disposable(vp_ctx *c, const AVPacket *p)
+     return slices > 0;
+ }
+ 
++/* ------------------------------------------------------------------ video (Old 3DS: software) */
++/* hand every finished picture to the ring; returns the number shown, -1 on failure */
++static int reset_mvd(vp_ctx *c);
++static int sw_receive(vp_ctx *c)
++{
++    int n = 0;
++    while (!render_interrupted(c)) {
++        AVFrame *f = c->swd.frame;
++        int rc = avcodec_receive_frame(c->swd.ctx, f);
++        if (rc < 0) return n;           /* needs more input, or drained */
++        if (round_up16(f->width) != c->pw || round_up16(f->height) != c->ph) {
++            vp_log("video size changed to %dx%d while playing", f->width, f->height);
++            av_frame_unref(f); worker_fail(c); return -1;
++        }
++        int64_t ts = f->best_effort_timestamp;
++        c->sw_pts = ts != AV_NOPTS_VALUE ? ts * c->vtb - c->start_time : -1;
++        mvd_target(c, 0);               /* the next free ring slot */
++        u64 t0 = svcGetSystemTick();
++        c->sw_dry = 0;
++        rc = swdec_convert(&c->swd, f, (u16 *)c->mvd_out, c->pw, c->ph);
++        u64 dt = svcGetSystemTick() - t0;
++        c->cp_sum += dt; c->ncp++;
++        if (dt > c->cp_max) c->cp_max = dt;
++        av_frame_unref(f);
++        if (rc) { worker_fail(c); return -1; }
++        n++;
++        if (!mvd_emit(c)) return n;
++    }
++    return n;
++}
++static void video_decode_sw(vp_ctx *c, AVPacket *p)
++{
++    if (c->need_key) {
++        if (!(p->flags & AV_PKT_FLAG_KEY)) return;
++        c->need_key = 0;
++    }
++    AVCodecContext *x = c->swd.ctx;
++    if (c->ph <= 240) x->skip_loop_filter = c->catching_up ? AVDISCARD_NONKEY : AVDISCARD_DEFAULT;
++    for (int i = 0; i < 4 && !render_interrupted(c); i++) {
++        int rc = avcodec_send_packet(x, p);
++        if (rc == AVERROR(ENOMEM)) { worker_fail(c); return; }
++        if (sw_receive(c) < 0 || rc != AVERROR(EAGAIN)) break;   /* a damaged packet is skipped */
++    }
++    /* other allocations inside the decoder fail without a flag: no picture for this long after
++     * running out means it will not recover */
++    if (++c->sw_dry > 72 && c->sw_oom) { c->sw_nomem = 1; worker_fail(c); return; }
++    if (c->swd.oom) {
++        /* drop what is kept for seeking back, read less ahead, and start again at a keyframe */
++        c->swd.oom = 0;
++        vp_log("out of memory in the video decoder: %lu KB free", (unsigned long)(heap_free() >> 10));
++        if (++c->sw_oom > 4) { c->sw_nomem = 1; worker_fail(c); return; }
++        LightLock_Lock(&c->lock);
++        c->cap_past = 0;
++        if (c->cap_ahead > (1u << 20)) c->cap_ahead = c->cap_ahead / 2;
++        LightLock_Unlock(&c->lock);
++        reset_mvd(c);
++        return;
++    }
++    c->mvd_first = 0;
++    c->mvd_dirty = 1;
++}
++
+ static void video_decode(vp_ctx *c, AVPacket *p)
+ {
++    if (c->sw) { video_decode_sw(c, p); return; }
+     if (c->need_key) {
+         if (!(p->flags & AV_PKT_FLAG_KEY)) return;
+         c->need_key = 0;
+@@ -1202,7 +1276,7 @@ static void reader_thread(void *arg)
+ static void mvd_cleanup_thread(void *arg)
+ {
+     vp_ctx *c = arg;
+-    mvdstdExit();
++    if (c->sw) swdec_close(&c->swd); else mvdstdExit();
+     c->mvd_ok = 0;
+ }
+ 
+@@ -1211,6 +1285,13 @@ static void mvd_cleanup_thread(void *arg)
+ static int reset_mvd(vp_ctx *c)
+ {
+     state_store(&c->dphase, 7);
++    if (c->sw) {
++        avcodec_flush_buffers(c->swd.ctx);
++        c->mvd_first = c->need_key = 1;
++        c->mvd_dirty = c->drain = c->eof_drained = c->sw_drained = 0;
++        state_store(&c->dphase, 0);
++        return 1;
++    }
+     if (c->mvd_ok) { mvdstdExit(); c->mvd_ok = 0; }
+     if (state_load(&c->quit)) return 0;
+     Result r = mvdstdInit(MVDMODE_VIDEOPROCESSING, MVD_INPUT_H264,
+@@ -1344,7 +1425,15 @@ static void decoder_thread(void *arg)
+                 LightLock_Unlock(&c->lock);
+                 if (empty && room) {
+                     if (state_load(&c->key_wait)) { worker_fail(c); break; }
+-                    if (c->mvd_ok && !c->mvd_first && !seek_pending(c) && c->eof_drained < 18) {
++                    if (c->sw && c->mvd_ok && !c->mvd_first && !c->sw_drained && !render_interrupted(c)) {
++                        state_store(&c->dphase, 5);
++                        avcodec_send_packet(c->swd.ctx, NULL);   /* the pictures still in the decoder */
++                        sw_receive(c);
++                        if (!render_interrupted(c)) c->sw_drained = 1;
++                        state_store(&c->dphase, 0);
++                        continue;
++                    }
++                    if (!c->sw && c->mvd_ok && !c->mvd_first && !seek_pending(c) && c->eof_drained < 18) {
+                         state_store(&c->dphase, 5);
+                         if (mvd_render_one(c)) {
+                             c->eof_drained++;
+@@ -1360,7 +1449,7 @@ static void decoder_thread(void *arg)
+             svcSleepThread(2000000);
+         }
+     }
+-    if (c->mvd_ok) { state_store(&c->dphase, 8); mvdstdExit(); c->mvd_ok = 0; }
++    if (c->mvd_ok) { state_store(&c->dphase, 8); mvd_cleanup_thread(c); }
+ }
+ 
+ /* audio has its own thread (as in Core-2-Extreme's player): copying full-size video frames on
+@@ -1660,7 +1749,7 @@ static int do_seek(vp_ctx *c, double target)
+ int vp_debug;
+ static void vp_av_log_cb(void *avcl, int level, const char *fmt, va_list vl)
+ {
+-    if (level > av_log_get_level()) return;
++    if (!vp_debug || level > av_log_get_level()) return;   /* never over the player's controls */
+     char b[400];
+     vsnprintf(b, sizeof b, fmt, vl);
+     size_t n = strlen(b);
+@@ -1871,11 +1960,15 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+ 
+     s32 prio = 0x30;
+     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
++    c->main_prio = prio;
++    bool n3ds = false;
++    APT_CheckNew3DS(&n3ds);
++    c->sw = !n3ds;
+     /* downloads below the display loop: the loop sleeps between display checks, so they
+      * still get nearly all of the core, but can no longer delay a frame when the read-ahead fills */
+     vp_net_set_priority(prio + 1);
+     av_log_set_level(vp_debug ? AV_LOG_VERBOSE : AV_LOG_ERROR);
+-    av_log_set_callback(vp_debug ? vp_av_log_cb : av_log_default_callback);
++    av_log_set_callback(vp_av_log_cb);
+     u64 t_open = osGetTime();
+ 
+     vp_net_pool_begin();
+@@ -1943,12 +2036,20 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+             snprintf(err, errlen, "only available in %dx%d here - too big for the 3DS", c->vpar->width, c->vpar->height);
+             goto out;
+         }
++        if (c->sw && (round_up16(c->vpar->width) > SW_MAX_W || round_up16(c->vpar->height) > SW_MAX_H)) {
++            snprintf(err, errlen, "%dx%d is too big for an Old 3DS (480p is the most, 360p plays best)",
++                     c->vpar->width, c->vpar->height);
++            goto out;
++        }
+         if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) { snprintf(err, errlen, "GPU init failed"); goto out; }
+         c->gpu_ok = 1;
+         if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS)) { snprintf(err, errlen, "2D init failed"); goto out; }
+         c->c2d_ok = 1;
+         C2D_Prepare();
+-        if (video_setup(c)) { snprintf(err, errlen, "hardware video decoder unavailable"); goto out; }
++        if (video_setup(c)) {
++            snprintf(err, errlen, c->sw ? "software video decoder could not start" : "hardware video decoder unavailable");
++            goto out;
++        }
+     }
+     if (c->aidx >= 0) {
+         AVStream *st = c->fmt->streams[c->aidx];
+@@ -1997,7 +2098,10 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+ 
+     {   /* use the free heap for packets: 3/4 read ahead, 1/4 kept behind for seeking back */
+         size_t fr = heap_free();
+-        size_t budget = fr > MEM_RESERVE + MEM_MIN ? fr - MEM_RESERVE : MEM_MIN;
++        size_t reserve = MEM_RESERVE;
++        if (c->sw && c->vpar)   /* reference pictures: about twice their pixels in bytes, up to 15 or so */
++            reserve += (size_t)round_up16(c->vpar->width) * round_up16(c->vpar->height) * 2 * 9;
++        size_t budget = fr > reserve + MEM_MIN ? fr - reserve : MEM_MIN;
+         c->cap_ahead = budget / 4 * 3;
+         c->cap_past = budget - c->cap_ahead;
+         vp_log("memory: heap %lu/%lu KB free, linear %lu KB free -> buffer %lu KB ahead, %lu KB behind",
+@@ -2031,14 +2135,12 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+         c->stex_ok = 1;
+     }
+ 
+-    bool n3ds = false;
+-    APT_CheckNew3DS(&n3ds);
+     treader = threadCreate(reader_thread, c, 96 * 1024, prio + 1, -2, false);
+-    tdec = threadCreate(decoder_thread, c, 96 * 1024, prio - 1, n3ds ? 2 : 1, false);
+-    if (tdec) vp_log("decoder thread on core %d", n3ds ? 2 : 1);
++    tdec = threadCreate(decoder_thread, c, 96 * 1024, prio - 1, n3ds ? 2 : -2, false);   /* software: ffmpeg's own workers do the work, see swdec.c */
++    if (tdec) vp_log("decoder thread on core %d", n3ds ? 2 : 0);
+     if (!tdec) { tdec = threadCreate(decoder_thread, c, 96 * 1024, prio - 1, -2, false); vp_log("decoder thread on the app core (core 2 refused)"); }
+     if (c->aidx >= 0) {
+-        taud = threadCreate(audio_thread, c, 64 * 1024, prio - 2, n3ds ? 2 : 1, false);
++        taud = threadCreate(audio_thread, c, 64 * 1024, prio - 2, n3ds ? 2 : -2, false);
+         if (!taud) taud = threadCreate(audio_thread, c, 64 * 1024, prio - 2, -2, false);
+     } else c->audio_parked = 1;
+     if (!treader || !tdec || (c->aidx >= 0 && !taud)) { snprintf(err, errlen, "cannot start threads"); goto stop; }
+@@ -2070,7 +2172,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+         int failure = state_load(&c->fatal);
+         if (failure) {
+             snprintf(err, errlen, "%s", failure == MVD_STALLED ? "hardware video decoder stayed busy" :
+-                     "playback worker failed (memory or invalid decoder data)");
++                     c->sw_nomem ? "not enough memory for this video on an Old 3DS (try 360p)" : "playback worker failed (memory or invalid decoder data)");
+             break;
+         }
+         u64 it0 = svcGetSystemTick();
+@@ -2297,8 +2399,9 @@ video_progress:
+                 }
+                 if (c->ndsp_ok && !audio_tail) {
+                     int hold = (sync_hold || !buffering) &&
+-                               playback_hold_audio(sync_hold, clock, last_video_pts, next,
+-                                                   at_end, c->frame_interval);
++                               (c->sw ? playback_hold_audio_sw(sync_hold, clock, last_video_pts, next, at_end)
++                                      : playback_hold_audio(sync_hold, clock, last_video_pts, next,
++                                                            at_end, c->frame_interval));
+                     if (hold != sync_hold) {
+                         sync_hold = hold;
+                         ndspChnSetPaused(AUD_CH, sync_hold);
