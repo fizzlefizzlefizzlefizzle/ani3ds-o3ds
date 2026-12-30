@@ -10,8 +10,313 @@ index c73c342..012b032 100644
      GetResourceLimit: 56
      GetResourceLimitLimitValues: 57
      GetResourceLimitCurrentValues: 58
+diff --git a/3ds/banner-old.png b/3ds/banner-old.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d6acf08ddf278cd7811641d68e8f7f1c33630b8
+GIT binary patch
+literal 12928
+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
+RdjAhFk(E@Es1Y*`{eK0z`E~#R
+
+literal 0
+HcmV?d00001
+
+diff --git a/3ds/icon-old.png b/3ds/icon-old.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef2cf1ced665c78f643b9f766b9e4f17cd4c7be9
+GIT binary patch
+literal 1951
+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
+
+literal 0
+HcmV?d00001
+
 diff --git a/Makefile b/Makefile
-index 1ff33e6..1703eac 100644
+index 1ff33e6..4f48238 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -14,11 +14,11 @@ ARCH      := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
@@ -28,7 +333,7 @@ index 1ff33e6..1703eac 100644
  OBJ       := $(patsubst %.c,$(OUT)/%.o,$(notdir $(SRC)))
  vpath %.c src vp
  
-@@ -47,6 +47,17 @@ $(OUT)/ani3ds.3dsx: $(OUT)/ani3ds.elf $(OUT)/ani3ds.smdh $(OUT)/romfs/ca-bundle
+@@ -47,6 +47,19 @@ $(OUT)/ani3ds.3dsx: $(OUT)/ani3ds.elf $(OUT)/ani3ds.smdh $(OUT)/romfs/ca-bundle
  $(OUT)/ani3ds.cia: $(OUT)/ani3ds.elf $(OUT)/ani3ds.smdh $(OUT)/ani3ds.bnr $(OUT)/romfs/ca-bundle 3ds/ani3ds.rsf
  	cd $(OUT) && $(MAKEROM) -f cia -elf ani3ds.elf -rsf "$(abspath 3ds/ani3ds.rsf)" -icon ani3ds.smdh -banner ani3ds.bnr -o ani3ds.cia
  
@@ -38,10 +343,12 @@ index 1ff33e6..1703eac 100644
 +	sed -e 's/^  Title  .*/  Title                   : ani3dso/' -e 's/CTR-P-ANI3/CTR-P-ANIO/' -e 's/0xA3D51/0xA3D52/' \
 +	    -e 's/^   - mvd:STD/   - y2r:u/' -e 's/^    mvd: .*/    camera: 0x0004013000001602/' \
 +	    -e 's/^  MaxCpu .*/  MaxCpu                        : 0/' $< > $@
-+$(OUT)/ani3ds-old.smdh: 3ds/icon.png
++$(OUT)/ani3ds-old.bnr: 3ds/banner-old.png 3ds/silence.wav
++	$(BANNERTOOL) makebanner -i 3ds/banner-old.png -a 3ds/silence.wav -o $@
++$(OUT)/ani3ds-old.smdh: 3ds/icon-old.png
 +	$(TOOLS)/smdhtool --create "ani3ds (Old 3DS)" "ani-cli for the Old 3DS" "ani3ds" $< $@
-+$(OUT)/ani3ds-old.cia: $(OUT)/ani3ds.elf $(OUT)/ani3ds-old.smdh $(OUT)/ani3ds.bnr $(OUT)/romfs/ca-bundle $(OUT)/ani3ds-old.rsf
-+	cd $(OUT) && $(MAKEROM) -f cia -elf ani3ds.elf -rsf ani3ds-old.rsf -icon ani3ds-old.smdh -banner ani3ds.bnr -o ani3ds-old.cia
++$(OUT)/ani3ds-old.cia: $(OUT)/ani3ds.elf $(OUT)/ani3ds-old.smdh $(OUT)/ani3ds-old.bnr $(OUT)/romfs/ca-bundle $(OUT)/ani3ds-old.rsf
++	cd $(OUT) && $(MAKEROM) -f cia -elf ani3ds.elf -rsf ani3ds-old.rsf -icon ani3ds-old.smdh -banner ani3ds-old.bnr -o ani3ds-old.cia -ver 1024
 +
  linux-test:
  	@mkdir -p $(OUT)
@@ -59,6 +366,31 @@ index 3ea0314..669d2b0 100755
    --enable-vfp --enable-armv5te --enable-armv6 --disable-debug --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
    --enable-avformat --enable-avcodec --enable-swresample --disable-avfilter \
    --enable-demuxer=hls,mpegts,mov,aac,mp3,flv,mpegtsraw \
+diff --git a/src/download.c b/src/download.c
+index 29fc153..b1513c6 100644
+--- a/src/download.c
++++ b/src/download.c
+@@ -11,6 +11,7 @@
+ #include "net.h"
+ #include "vp.h"
+ #include "app.h"
++#include "quality.h"
+ 
+ static int cancelled(download_job *j)
+ {
+@@ -43,9 +44,11 @@ static void download_attempt(download_job *j)
+     if (n <= 0 || cancelled(j)) goto done;
+     ani_select_subtitles(sources,n,e->lang);
+     int k;
++    if (g_old3ds) j->maxq = 360;
+     do {
+         if (cancelled(j)) goto done;
+-        k = ani_pick(sources,n,j->maxq,j->error,sizeof j->error);
++        k = g_old3ds ? ani_pick_low(sources,n,&j->maxq,j->error,sizeof j->error)
++                     : ani_pick(sources,n,j->maxq,j->error,sizeof j->error);
+     } while (k == -2);
+     if (k < 0 || cancelled(j)) goto done;
+     source_t *s = &sources[k];
 diff --git a/src/gui.c b/src/gui.c
 index a9719c3..e1d6dc8 100644
 --- a/src/gui.c
@@ -319,7 +651,7 @@ index f4e3549..937c075 100644
          for (int i = 0; i < NENT; i++) {
              ent_t *e = &g_e[i];
 diff --git a/src/main3ds.c b/src/main3ds.c
-index 782494f..66996bd 100644
+index 782494f..643e3ec 100644
 --- a/src/main3ds.c
 +++ b/src/main3ds.c
 @@ -68,6 +68,7 @@ int g_subs_on = 1;
@@ -365,25 +697,30 @@ index 782494f..66996bd 100644
      FILE *f = fopen(DIR "/nol2", "r");
      g_l2 = f == NULL;
      if (f) fclose(f);
-@@ -962,6 +970,17 @@ static void video_screens(const episode_t *e)
+@@ -962,6 +970,14 @@ static void video_screens(const episode_t *e)
      panel_open(e->num, &times);
  }
  
 +/* An Old 3DS prefers 360p, but where a show only exists in 480p a slower picture beats none. */
++static int g_pick_low = 360;     /* 480 once this episode turned out to have no 360p */
 +static int pick_source(char *err, size_t errlen)
 +{
-+    int h[64], n = g_nsrc < 64 ? g_nsrc : 64;
-+    for (int i = 0; i < n; i++) h[i] = g_src[i].height;
-+    int k = ani_pick(g_src, g_nsrc, g_maxq, err, errlen);
-+    if (k != -1 || !g_old3ds || g_maxq >= quality_hi()) return k;
-+    for (int i = 0; i < n; i++) if (g_src[i].height == -1) g_src[i].height = h[i] == -1 ? 0 : h[i];
-+    return ani_pick(g_src, g_nsrc, quality_hi(), err, errlen);
++    if (!g_old3ds) return ani_pick(g_src, g_nsrc, g_maxq, err, errlen);
++    return ani_pick_low(g_src, g_nsrc, &g_pick_low, err, errlen);
 +}
 +
  /* resolve + play episode index ei; returns 0 played, 1 next requested/finished, <0 error */
  int play_episode(int ei, char *msg, size_t msglen)
  {
-@@ -1019,7 +1038,7 @@ int play_episode(int ei, char *msg, size_t msglen)
+@@ -1012,6 +1028,7 @@ int play_episode(int ei, char *msg, size_t msglen)
+         if (g_nsrc <= 0) { snprintf(msg, msglen, "Episode %s: %s", e->num, err); return -1; }
+         logf_("%d servers\n", g_nsrc);
+         ani_select_subtitles(g_src, g_nsrc, g_sub_lang);
++        g_pick_low = 360;
+         for (;;) {
+             if (!started && osGetTime() - startup_began > 180000) {
+                 snprintf(msg, msglen, "Playback startup timed out after trying %d sources", fails);
+@@ -1019,7 +1036,7 @@ int play_episode(int ei, char *msg, size_t msglen)
              }
              busy("checking streams");
              u64 pick_start = osGetTime();
@@ -392,7 +729,16 @@ index 782494f..66996bd 100644
              app_log("startup stream checks %lums (result %d)", (unsigned long)(osGetTime() - pick_start), k);
              if (k == -2) { logf_("checking more listed servers\n"); continue; }
              if (k < 0) { snprintf(msg, msglen, "Episode %s: %s", e->num, err); return -1; }
-@@ -1200,7 +1219,7 @@ int play_download(const download_entry *entry, int has_next, char *msg, size_t m
+@@ -1070,7 +1087,7 @@ int play_episode(int ei, char *msg, size_t msglen)
+             g_reopen = 0;
+             vp_wide = g_wide;
+             vp_set_ui(&g_ui);
+-            vp_max_h = g_maxq;
++            vp_max_h = g_old3ds ? g_pick_low : g_maxq;
+             vp_master_text = s->master;
+             vp_master_url = s->final_url[0] ? s->final_url : s->url;
+             snprintf(vp_origin, sizeof vp_origin, "%s", s->origin);
+@@ -1200,7 +1217,7 @@ int play_download(const download_entry *entry, int has_next, char *msg, size_t m
          g_pos=resume;
          g_next_req=g_woke=g_asleep=g_reopen=0;
          vp_wide=g_wide;
@@ -401,7 +747,7 @@ index 782494f..66996bd 100644
          vp_master_text=vp_master_url=NULL;
          vp_origin[0]=0;
          vp_start_at=resume;
-@@ -1518,6 +1537,9 @@ int main(int argc, char **argv)
+@@ -1518,6 +1535,9 @@ int main(int argc, char **argv)
      mkdir("sdmc:/3ds", 0777);
      mkdir(DIR, 0777);
      romfsInit();
@@ -411,7 +757,7 @@ index 782494f..66996bd 100644
      load_config();
      static aptHookCookie cpu_cookie;
      cpu_config();
-@@ -1526,10 +1548,8 @@ int main(int argc, char **argv)
+@@ -1526,10 +1546,8 @@ int main(int argc, char **argv)
  
      consoleSelect(&bot);
      printf("ani3ds starting...\n");
@@ -512,8 +858,41 @@ index d6ed6f4..519ce04 100644
 +    return height >= quality_hi() ? quality_hi() : quality_lo();
  }
  #endif
+diff --git a/src/scrape.c b/src/scrape.c
+index e5b8ae8..9a8845b 100644
+--- a/src/scrape.c
++++ b/src/scrape.c
+@@ -833,3 +833,18 @@ done:
+     curl_easy_cleanup(client);
+     return chosen;
+ }
++
++/* The Old 3DS always wants 360p, but where a show only exists in 480p a slower picture beats none.
++ * *maxq becomes the limit the returned source was found with. */
++int ani_pick_low(source_t *v, int n, int *maxq, char *err, size_t errlen)
++{
++    int h[64], m = n < 64 ? n : 64;
++    if (*maxq <= 360 || *maxq > 480) *maxq = 360;
++    if (*maxq == 480) return ani_pick(v, n, 480, err, errlen);
++    for (int i = 0; i < m; i++) h[i] = v[i].height;
++    int k = ani_pick(v, n, 360, err, errlen);
++    if (k != -1) return k;
++    *maxq = 480;
++    for (int i = 0; i < m; i++) if (v[i].height == -1) v[i].height = h[i] == -1 ? 0 : h[i];
++    return ani_pick(v, n, 480, err, errlen);
++}
+diff --git a/src/scrape.h b/src/scrape.h
+index e5a54cd..272a2ee 100644
+--- a/src/scrape.h
++++ b/src/scrape.h
+@@ -103,4 +103,5 @@ int ani_episode_subtitle(CURL *worker, const char *id, const char *ep, const cha
+                          subtitle_language_t *seen, int *nseen, int cap);
+ /* -2 means that eight further requests were checked and more remain. */
+ int ani_pick(source_t *v, int n, int maxq, char *err, size_t errlen);
++int ani_pick_low(source_t *v, int n, int *maxq, char *err, size_t errlen);   /* Old 3DS */
+ #endif
 diff --git a/vp/playback_sync.h b/vp/playback_sync.h
-index 5e9cd43..8acd59e 100644
+index 5e9cd43..1d6b980 100644
 --- a/vp/playback_sync.h
 +++ b/vp/playback_sync.h
 @@ -13,4 +13,13 @@ static inline int playback_hold_audio(int holding, double clock, double shown,
@@ -526,16 +905,16 @@ index 5e9cd43..8acd59e 100644
 +                                         double next, int video_ended)
 +{
 +    if (video_ended || !isfinite(shown) || next > clock + 0.02) return 0;
-+    return clock - shown > (holding ? 0.8 : 3.0);
++    return clock - shown > (holding ? 1.0 : 8.0);
 +}
 +
  #endif
 diff --git a/vp/swdec.c b/vp/swdec.c
 new file mode 100644
-index 0000000..b84122c
+index 0000000..b18fbc2
 --- /dev/null
 +++ b/vp/swdec.c
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,195 @@
 +/* see swdec.h */
 +#include <stdlib.h>
 +#include <string.h>
@@ -559,7 +938,7 @@ index 0000000..b84122c
 +    if (g_spread > 0) {
 +        core = g_spread++ & 1 ? 1 : -2;
 +        /* on the app core below the display loop and the network, which need little but on time */
-+        prio = core == 1 ? g_prio : g_prio + 2;
++        prio = core == 1 ? g_prio + 8 : g_prio + 2;
 +    }
 +    Thread t = threadCreate((ThreadFunc)(void (*)(void))fn, arg, 128 * 1024, prio, core, false);
 +    if (t && core == 1) vp_log("video worker on core 1");
@@ -617,6 +996,7 @@ index 0000000..b84122c
 +{
 +    if (percent == g_share) return;
 +    Result r = APT_SetAppCpuTimeLimit(percent);
++    if (R_FAILED(r) && percent > 70) r = APT_SetAppCpuTimeLimit(70);
 +    if (R_FAILED(r)) vp_log("core 1 time limit %d refused %08lx", percent, (unsigned long)r);
 +    else if (vp_debug) vp_log("core 1 share %d%%", percent);
 +    g_share = percent;
@@ -642,7 +1022,7 @@ index 0000000..b84122c
 +    }
 +    Result r;
 +    g_share = 0;
-+    swdec_share(SW_SHARE_LOW);
++    swdec_share(SW_SHARE_IDLE);
 +    g_prio = main_prio;
 +    g_spread = 1;
 +    int rc = avcodec_open2(d->ctx, codec, NULL);
@@ -732,10 +1112,10 @@ index 0000000..b84122c
 +}
 diff --git a/vp/swdec.h b/vp/swdec.h
 new file mode 100644
-index 0000000..3c3f827
+index 0000000..25c90e7
 --- /dev/null
 +++ b/vp/swdec.h
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +/* Software H.264 for the Old 3DS, which has no MVD: ffmpeg on both ARM11 cores
 + * (frame threads), then the Y2R hardware turns the picture into RGB565. */
 +#ifndef ANI3DS_SWDEC_H
@@ -747,10 +1127,11 @@ index 0000000..3c3f827
 +#define SW_MAX_H 480
 +/* Core 1 also runs the system's Wi-Fi and socket modules: whatever the decoder takes there, the
 + * download loses. Take little until a cushion of video is in memory, more while it lasts. */
-+#define SW_SHARE_LOW 30
-+#define SW_SHARE_HIGH 70
-+#define SW_START_AHEAD 8.0      /* seconds of video to have before starting */
-+#define SW_RESUME_AHEAD 6.0     /* and before going on after running dry */
++#define SW_SHARE_IDLE 30        /* nothing to decode: collecting a cushion */
++#define SW_SHARE_LOW 55
++#define SW_SHARE_HIGH 80
++#define SW_START_AHEAD 12.0      /* seconds of video to have before starting */
++#define SW_RESUME_AHEAD 15.0     /* and before going on after running dry */
 +
 +typedef struct {
 +    AVCodecContext *ctx;
@@ -767,7 +1148,7 @@ index 0000000..3c3f827
 +int  swdec_convert(swdec *d, const AVFrame *f, u16 *dst, int pw, int ph);
 +#endif
 diff --git a/vp/vp.c b/vp/vp.c
-index 56d12bd..5257d4e 100644
+index 56d12bd..ae36b85 100644
 --- a/vp/vp.c
 +++ b/vp/vp.c
 @@ -28,6 +28,7 @@
@@ -778,13 +1159,14 @@ index 56d12bd..5257d4e 100644
  
  #define TOP_W 400
  #define TOP_H 240
-@@ -96,7 +97,12 @@ typedef struct {
+@@ -96,7 +97,13 @@ typedef struct {
  
      /* video */
      AVCodecParameters *vpar;
 -    int mvd_ok, mvd_first, need_key;
 +    int mvd_ok, mvd_first, need_key;   /* mvd_ok: the video decoder in use (MVD or software) is open */
 +    int sw;                     /* Old 3DS: decode with ffmpeg instead of MVD */
++    int sw_drop_b;               /* far behind: leave out every B picture, referenced ones too */
 +    int sw_drained, sw_oom, sw_nomem, sw_dry;
 +    s32 main_prio;
 +    double sw_pts;              /* time of the picture mvd_emit publishes */
@@ -792,7 +1174,7 @@ index 56d12bd..5257d4e 100644
      int pw, ph;                 /* padded coded size */
      int ow, oh;                 /* MVD output size */
      int vis_w, vis_h, ox, oy;   /* visible area on screen */
-@@ -610,6 +616,7 @@ static int video_setup(vp_ctx *c)
+@@ -610,6 +617,7 @@ static int video_setup(vp_ctx *c)
  {
      int w = c->vpar->width, h = c->vpar->height;
      if (w <= 0 || h <= 0 || w > 1920 || h > 720) return -1;
@@ -800,7 +1182,7 @@ index 56d12bd..5257d4e 100644
      c->pw = round_up16(w); c->ph = round_up16(h);
      /* citro2d draws in 400x240 coordinates on the top screen also in wide mode (the 800 px
       * target just has twice the pixels across), so the layout is the same in both */
-@@ -640,6 +647,9 @@ static int video_setup(vp_ctx *c)
+@@ -640,6 +648,9 @@ static int video_setup(vp_ctx *c)
          vp_log("unsupported video geometry"); return -1;
      }
  
@@ -810,7 +1192,7 @@ index 56d12bd..5257d4e 100644
      /* MVD's work buffer must hold every reference frame the stream may use, and the mvd module
       * does not check it. Size it like MVDSTD:CalculateWorkBufSize does with a
       * level: frame = macroblocks * 384 bytes, refs = the level's DPB limit / macroblocks (max 16),
-@@ -656,6 +666,7 @@ static int video_setup(vp_ctx *c)
+@@ -656,6 +667,7 @@ static int video_setup(vp_ctx *c)
      /* Never initialize MVD with less than its calculated requirement. */
      if (r) { vp_log("mvdstdInit failed: %08lx (needed %lu KB, linear free %lu KB)", r, (unsigned long)(need >> 10),
                      linearSpaceFree() / 1024); return -1; }
@@ -818,7 +1200,7 @@ index 56d12bd..5257d4e 100644
      c->mvd_ok = 1;
      c->src_w = c->ow; c->src_h = c->oh;
      c->ntx = c->nty = 1;
-@@ -701,7 +712,7 @@ static int video_setup(vp_ctx *c)
+@@ -701,7 +713,7 @@ static int video_setup(vp_ctx *c)
                  st->bottom = 1.0f - (float)uh / c->th[a];
              }
      }
@@ -827,7 +1209,7 @@ index 56d12bd..5257d4e 100644
      c->mvd_first = 1;
      c->need_key = 1;
      c->avcc = c->vpar->extradata && c->vpar->extradata_size > 0 && c->vpar->extradata[0] == 1;
-@@ -923,7 +934,7 @@ static int mvd_emit(vp_ctx *c)
+@@ -923,7 +935,7 @@ static int mvd_emit(vp_ctx *c)
      }
      /* no timestamp yet: label_queue gives the smallest pending pts when the display takes it */
      LightLock_Lock(&c->lock);
@@ -836,11 +1218,42 @@ index 56d12bd..5257d4e 100644
      c->r_count++;
      LightLock_Unlock(&c->lock);
      if (__atomic_fetch_add(&c->frames_out, 1, __ATOMIC_RELAXED) == 0) vp_log("first frame decoded");
-@@ -969,8 +980,71 @@ static int pkt_disposable(vp_ctx *c, const AVPacket *p)
+@@ -969,8 +981,102 @@ static int pkt_disposable(vp_ctx *c, const AVPacket *p)
      return slices > 0;
  }
  
 +/* ------------------------------------------------------------------ video (Old 3DS: software) */
++static unsigned nal_ue(const u8 *d, size_t bits, size_t *pos)
++{
++    unsigned zeros = 0, v = 0;
++    while (*pos < bits && !(d[*pos >> 3] >> (7 - (*pos & 7)) & 1)) { zeros++; (*pos)++; }
++    (*pos)++;
++    if (zeros > 24) return ~0u;
++    for (unsigned i = 0; i < zeros && *pos < bits; i++, (*pos)++)
++        v = v << 1 | (d[*pos >> 3] >> (7 - (*pos & 7)) & 1);
++    return (1u << zeros) - 1 + v;
++}
++/* Only B slices, no matter whether other pictures refer to them. P pictures seldom do, and ffmpeg
++ * fills the hole with the picture before it: a small smear instead of a picture seconds late. */
++static int pkt_all_b(vp_ctx *c, const AVPacket *p)
++{
++    size_t off = 0, len, n = p->size > 0 ? (size_t)p->size : 0;
++    const u8 *nal;
++    int rc, slices = 0;
++    if (!p->data || !n || (p->flags & AV_PKT_FLAG_KEY)) return 0;
++    while ((rc = c->avcc ? avcc_next_nal(p->data, n, &off, c->nal_len, &nal, &len)
++                         : annexb_next_nal(p->data, n, &off, &nal, &len)) == 1) {
++        int t = nal[0] & 31;
++        if (t == 7 || t == 8 || (t >= 2 && t <= 5)) return 0;
++        if (t != 1 || len < 2) continue;
++        size_t pos = 0, bits = (len - 1 < 16 ? len - 1 : 16) * 8;
++        nal_ue(nal + 1, bits, &pos);                /* first_mb_in_slice */
++        if (nal_ue(nal + 1, bits, &pos) % 5 != 1) return 0;   /* slice_type */
++        slices++;
++        if (!c->avcc) break;                        /* one look is enough: do not scan the payload */
++    }
++    return slices > 0;
++}
 +/* hand every finished picture to the ring; returns the number shown, -1 on failure */
 +static int reset_mvd(vp_ctx *c);
 +static int sw_receive(vp_ctx *c)
@@ -908,7 +1321,7 @@ index 56d12bd..5257d4e 100644
      if (c->need_key) {
          if (!(p->flags & AV_PKT_FLAG_KEY)) return;
          c->need_key = 0;
-@@ -1202,7 +1276,7 @@ static void reader_thread(void *arg)
+@@ -1202,7 +1308,7 @@ static void reader_thread(void *arg)
  static void mvd_cleanup_thread(void *arg)
  {
      vp_ctx *c = arg;
@@ -917,7 +1330,7 @@ index 56d12bd..5257d4e 100644
      c->mvd_ok = 0;
  }
  
-@@ -1211,6 +1285,13 @@ static void mvd_cleanup_thread(void *arg)
+@@ -1211,6 +1317,13 @@ static void mvd_cleanup_thread(void *arg)
  static int reset_mvd(vp_ctx *c)
  {
      state_store(&c->dphase, 7);
@@ -931,7 +1344,38 @@ index 56d12bd..5257d4e 100644
      if (c->mvd_ok) { mvdstdExit(); c->mvd_ok = 0; }
      if (state_load(&c->quit)) return 0;
      Result r = mvdstdInit(MVDMODE_VIDEOPROCESSING, MVD_INPUT_H264,
-@@ -1344,7 +1425,15 @@ static void decoder_thread(void *arg)
+@@ -1243,7 +1356,15 @@ static AVPacket *catch_up_to_keyframe(vp_ctx *c, AVPacket *current)
+         AVPacket *p = n->p;
+         if (!(p->flags & AV_PKT_FLAG_KEY) || !p->data || p->size <= 0) continue;
+         double pts = pkt_time(c, p, c->vtb);
+-        if (pts > clock) break;
++        if (pts > clock) {
++            /* Old 3DS: rather freeze the picture until the next keyframe than fall further behind */
++            unsigned f = h264_access_flags(p->data, p->size, c->nal_len);
++            if (c->sw && !target && pts < clock + 5 && h264_can_restart(f, c->avcc_has_parameters)) {
++                target = p;
++                target_pts = pts;
++            }
++            break;
++        }
+         if (pts < from + 0.25 || pts <= target_pts) continue;
+         unsigned flags = h264_access_flags(p->data, p->size, c->nal_len);
+         if (h264_can_restart(flags, c->avcc_has_parameters)) {
+@@ -1316,8 +1437,11 @@ static void decoder_thread(void *arg)
+                     double late = state_load(&c->late_ms) / 1000.0;
+                     if (late > 0.10) c->catching_up = 1;
+                     else if (late < 0.03) c->catching_up = 0;
+-                    if (late > 1.0 && !c->need_key) p = catch_up_to_keyframe(c, p);
+-                    if (c->catching_up && !c->need_key && pkt_disposable(c, p)) {
++                    if (late > 0.5) c->sw_drop_b = 1;
++                    else if (late < 0.12) c->sw_drop_b = 0;
++                    if (late > (c->sw ? 2.0 : 1.0) && !c->need_key) p = catch_up_to_keyframe(c, p);
++                    if (c->catching_up && !c->need_key &&
++                        (pkt_disposable(c, p) || (c->sw && c->sw_drop_b && pkt_all_b(c, p)))) {
+                         c->n_skipped_dec++;
+                         past_keep(c, &c->pv, p);
+                         p = NULL;
+@@ -1344,7 +1468,15 @@ static void decoder_thread(void *arg)
                  LightLock_Unlock(&c->lock);
                  if (empty && room) {
                      if (state_load(&c->key_wait)) { worker_fail(c); break; }
@@ -948,7 +1392,7 @@ index 56d12bd..5257d4e 100644
                          state_store(&c->dphase, 5);
                          if (mvd_render_one(c)) {
                              c->eof_drained++;
-@@ -1360,7 +1449,7 @@ static void decoder_thread(void *arg)
+@@ -1360,7 +1492,7 @@ static void decoder_thread(void *arg)
              svcSleepThread(2000000);
          }
      }
@@ -957,7 +1401,7 @@ index 56d12bd..5257d4e 100644
  }
  
  /* audio has its own thread (as in Core-2-Extreme's player): copying full-size video frames on
-@@ -1660,7 +1749,7 @@ static int do_seek(vp_ctx *c, double target)
+@@ -1660,7 +1792,7 @@ static int do_seek(vp_ctx *c, double target)
  int vp_debug;
  static void vp_av_log_cb(void *avcl, int level, const char *fmt, va_list vl)
  {
@@ -966,7 +1410,7 @@ index 56d12bd..5257d4e 100644
      char b[400];
      vsnprintf(b, sizeof b, fmt, vl);
      size_t n = strlen(b);
-@@ -1871,11 +1960,15 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1871,11 +2003,15 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
  
      s32 prio = 0x30;
      svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
@@ -983,7 +1427,7 @@ index 56d12bd..5257d4e 100644
      u64 t_open = osGetTime();
  
      vp_net_pool_begin();
-@@ -1943,12 +2036,20 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1943,12 +2079,20 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
              snprintf(err, errlen, "only available in %dx%d here - too big for the 3DS", c->vpar->width, c->vpar->height);
              goto out;
          }
@@ -1005,7 +1449,7 @@ index 56d12bd..5257d4e 100644
      }
      if (c->aidx >= 0) {
          AVStream *st = c->fmt->streams[c->aidx];
-@@ -1997,7 +2098,10 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -1997,7 +2141,10 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
  
      {   /* use the free heap for packets: 3/4 read ahead, 1/4 kept behind for seeking back */
          size_t fr = heap_free();
@@ -1017,7 +1461,7 @@ index 56d12bd..5257d4e 100644
          c->cap_ahead = budget / 4 * 3;
          c->cap_past = budget - c->cap_ahead;
          vp_log("memory: heap %lu/%lu KB free, linear %lu KB free -> buffer %lu KB ahead, %lu KB behind",
-@@ -2031,19 +2135,19 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2031,19 +2178,19 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          c->stex_ok = 1;
      }
  
@@ -1042,7 +1486,7 @@ index 56d12bd..5257d4e 100644
      int sync_hold = 0;
      u64 last_picture_time = 0;
      double last_video_pts = NAN;
-@@ -2070,7 +2174,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2070,7 +2217,7 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          int failure = state_load(&c->fatal);
          if (failure) {
              snprintf(err, errlen, "%s", failure == MVD_STALLED ? "hardware video decoder stayed busy" :
@@ -1051,7 +1495,7 @@ index 56d12bd..5257d4e 100644
              break;
          }
          u64 it0 = svcGetSystemTick();
-@@ -2168,8 +2272,38 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
+@@ -2168,8 +2315,37 @@ int vp_play(const char *url, const char *referer, const char *title, char *err,
          if (c->ndsp_ok) audio = audio_position(c);
          int aready = c->aidx < 0 || state_load(&c->audio_done) ||
                       audio_prebuffer_ready(audio.free_slots, audio.ahead);
@@ -1079,10 +1523,9 @@ index 56d12bd..5257d4e 100644
 +            if (osGetTime() - sw_share_t >= 250) {
 +                static int high;
 +                sw_share_t = osGetTime();
-+                if (!started) high = 0;
-+                else if (whole || span > 7.0) high = 1;
-+                else if (span < 3.5) high = 0;
-+                swdec_share(high ? SW_SHARE_HIGH : SW_SHARE_LOW);
++                if (whole || span > 5.0) high = 1;
++                else if (span < 2.5) high = 0;
++                swdec_share(!started ? SW_SHARE_IDLE : high ? SW_SHARE_HIGH : SW_SHARE_LOW);
 +            }
 +        }
 +        if (!started && vready && aready && nready && !paused) {
@@ -1091,7 +1534,7 @@ index 56d12bd..5257d4e 100644
              late_set(c, 0); /* decoder-owned catch-up flags were reset while parked */
              if (c->ndsp_ok) ndspChnSetPaused(AUD_CH, false);
              wall0 = osGetTime();
-@@ -2297,8 +2431,9 @@ video_progress:
+@@ -2297,8 +2473,9 @@ video_progress:
                  }
                  if (c->ndsp_ok && !audio_tail) {
                      int hold = (sync_hold || !buffering) &&
@@ -1103,7 +1546,7 @@ index 56d12bd..5257d4e 100644
                      if (hold != sync_hold) {
                          sync_hold = hold;
                          ndspChnSetPaused(AUD_CH, sync_hold);
-@@ -2404,7 +2539,7 @@ video_progress:
+@@ -2404,7 +2581,7 @@ video_progress:
              c->fps_dec = (int)((state_load(&c->frames_out) - c->fc_dec0) * k + 0.5);
              c->fc_drawn = c->fc_new = 0; c->fc_dec0 = state_load(&c->frames_out); c->fps_t = now;
          }
