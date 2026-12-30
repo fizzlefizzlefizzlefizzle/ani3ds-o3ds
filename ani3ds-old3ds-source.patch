@@ -686,7 +686,7 @@ index 0000000..bef3f35
 +hook h264chroma_init_arm.c ff_h264chroma_init_arm '    if (have_armv6(cpu_flags) && bit_depth <= 8) ff_h264chroma_init_armv6(c);'
 +hook h264dsp_init_arm.c    ff_h264dsp_init_arm    '    if (have_armv6(cpu_flags) && bit_depth <= 8) ff_h264dsp_init_armv6(c);'
 diff --git a/src/download.c b/src/download.c
-index 29fc153..b1513c6 100644
+index 29fc153..0bb5aed 100644
 --- a/src/download.c
 +++ b/src/download.c
 @@ -11,6 +11,7 @@
@@ -697,7 +697,12 @@ index 29fc153..b1513c6 100644
  
  static int cancelled(download_job *j)
  {
-@@ -43,9 +44,11 @@ static void download_attempt(download_job *j)
+@@ -39,13 +40,16 @@ static void download_attempt(download_job *j)
+     download_path(e,"meta.part",abandoned,sizeof abandoned); remove(abandoned);
+     remove(video); remove(part); remove(sub);
+     if (cancelled(j)) goto done;
++    ani_probe_at = ani_probe_of = 0;
+     n = ani_sources(e->id,e->ep,e->mode,&sources,j->error,sizeof j->error);
      if (n <= 0 || cancelled(j)) goto done;
      ani_select_subtitles(sources,n,e->lang);
      int k;
@@ -711,7 +716,7 @@ index 29fc153..b1513c6 100644
      if (k < 0 || cancelled(j)) goto done;
      source_t *s = &sources[k];
 diff --git a/src/gui.c b/src/gui.c
-index a9719c3..e1d6dc8 100644
+index a9719c3..98f0f05 100644
 --- a/src/gui.c
 +++ b/src/gui.c
 @@ -30,18 +30,19 @@
@@ -744,7 +749,24 @@ index a9719c3..e1d6dc8 100644
  
  #define S_TITLE 0.62f
  #define S_H     0.50f
-@@ -939,6 +940,7 @@ static void update_cancel(void)
+@@ -328,6 +329,7 @@ static int g_qactive=-1;
+ static Thread g_qthread;
+ static download_job g_qjob;
+ static u64 g_qsample_at, g_qhold_until;
++static u64 g_qstart;
+ static download_rate g_rate;
+ static unsigned g_qbytes, g_qspeed;
+ static int g_qpercent=-1;
+@@ -921,7 +923,7 @@ static bool queue_tick(bool defer_reap)
+         g_qjob.maxq=g_queue[i].maxq;
+         g_qjob.parallel=g_dl_parallel;g_qjob.eco=g_dl_eco;g_qjob.percent=-1;
+         g_qsample_at=now_ms();g_rate=(download_rate){0};g_qbytes=g_qspeed=0;g_qpercent=-1;
+-        g_qactive=i;
++        g_qactive=i;g_qstart=now_ms();
+         g_qthread=threadCreate(download_run,&g_qjob,128*1024,0x33,-2,false);
+         if(!g_qthread){g_qactive=-1;g_queue[i].failed=1;queue_persist();toast("Cannot start download",1);}
+         g_dirty=1;break;
+@@ -939,6 +941,7 @@ static void update_cancel(void)
  
  static void update_tick(void)
  {
@@ -752,7 +774,7 @@ index a9719c3..e1d6dc8 100644
      static int attempted;
      static u64 due;
      if (g_tab != TAB_HOME || g_in_show || g_qthread || g_quit_gui || g_switch) {
-@@ -1122,7 +1124,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+@@ -1122,7 +1125,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
          snprintf(g_sub_lang, sizeof g_sub_lang, "%s", g_site_langs[next].lang);
          break;
      }
@@ -761,7 +783,7 @@ index a9719c3..e1d6dc8 100644
      case ST_WIDE: g_wide = v == 2 ? !g_wide : v; gx_set_wide(g_wide); break;
      case ST_SUBSIZE:
          overlay_set_size(v == 2 ? 100 : g_subsize + v * 25);
-@@ -1136,7 +1138,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
+@@ -1136,7 +1139,7 @@ static void set_change(int i, int v)   /* v: option 0 / 1, or -1 / +1 for the si
          }
          break;
      case ST_DLQ:
@@ -770,7 +792,7 @@ index a9719c3..e1d6dc8 100644
          break;
      case ST_DLPAR:
          g_dl_parallel=v==2?4:g_dl_parallel+v;
-@@ -1245,7 +1247,7 @@ static void backdrop(const anime_t *a)
+@@ -1245,7 +1248,7 @@ static void backdrop(const anime_t *a)
  static void top_bar(const char *section)
  {
      gx_vgrad(0, 0, TOP_W, 22, RGBA(C_BG, 170), RGBA(C_BG, 0));
@@ -779,7 +801,7 @@ index a9719c3..e1d6dc8 100644
      if (section && *section) gx_text(14 + gx_text_w("ani3ds", S_SMALL), 3, S_SMALL, RGB(C_SUB), section);
      time_t t = time(NULL);
      struct tm *tm = gmtime(&t);
-@@ -1276,33 +1278,33 @@ static void top_entry(const anime_t *a, const char *section, const char *note)
+@@ -1276,33 +1279,33 @@ static void top_entry(const anime_t *a, const char *section, const char *note)
      y += gx_text_wrap(tx, y, S_TITLE, RGB(C_TEXT), a->title, tw, 3) * gx_line_h(S_TITLE) + 3;
      char m[200];
      meta_line(a, m, sizeof m);
@@ -821,7 +843,7 @@ index a9719c3..e1d6dc8 100644
      y += gx_line_h(S_SMALL) + 10;
      static const char *const help[] = {
          "Browsing", "A open, B back, L / R tabs, X search",
-@@ -1314,7 +1316,7 @@ static void top_settings(void)
+@@ -1314,7 +1317,7 @@ static void top_settings(void)
          "", "Y subtitles, Up / Down size, START seek, SELECT lower screen",
      };
      for (size_t i = 0; i < sizeof help / sizeof *help; i += 2) {
@@ -830,7 +852,7 @@ index a9719c3..e1d6dc8 100644
          y += gx_text_wrap(96, y, S_SMALL, RGB(C_SUB), help[i + 1], TOP_W - 106, 2) * gx_line_h(S_SMALL);
      }
  }
-@@ -1331,13 +1333,13 @@ static void top_show(void)
+@@ -1331,13 +1334,13 @@ static void top_show(void)
      y += gx_text_wrap(tx, y, S_TITLE, RGB(C_TEXT), a->title, tw, 2) * gx_line_h(S_TITLE) + 2;
      char m[200];
      meta_line(a, m, sizeof m);
@@ -847,7 +869,7 @@ index a9719c3..e1d6dc8 100644
      }
  
      float py = cy + ch + 8;   /* panel: tabs */
-@@ -1362,14 +1364,14 @@ static void top_show(void)
+@@ -1362,14 +1365,14 @@ static void top_show(void)
          else snprintf(scan_label, sizeof scan_label, "%s checked", g_sub_lang);
      }
      else snprintf(scan_label, sizeof scan_label, "X scan subs");
@@ -864,7 +886,7 @@ index a9719c3..e1d6dc8 100644
          return;
      }
      float ex = 14;
-@@ -1392,7 +1394,7 @@ static void top_show(void)
+@@ -1392,7 +1395,7 @@ static void top_show(void)
      if (info[0]) { gx_text_fit(ex, ey, S_TINY, RGB(e->filler ? C_ORANGE : C_DIM), info, ew); ey += gx_line_h(S_TINY) + 2; }
      float dy = ey;
      int lines = (int)((SCR_H - 3 - dy) / gx_line_h(S_TINY));
@@ -873,7 +895,7 @@ index a9719c3..e1d6dc8 100644
  }
  
  /* ------------------------------------------------------------ bottom screen */
-@@ -1509,7 +1511,7 @@ static void bot_history(void)
+@@ -1509,7 +1512,7 @@ static void bot_history(void)
          gx_text_wrap(58, y + 6, S_BODY, RGB(C_TEXT), g_hist[i].title, BOT_W - 58 - 46, 2);
          char e[40];
          snprintf(e, sizeof e, "Episode %s", g_hist[i].ep);
@@ -882,7 +904,14 @@ index a9719c3..e1d6dc8 100644
          float bx = BOT_W - 44;   /* remove */
          gx_circle(bx + 16, y + (HROW_H - 6) / 2, 11, RGB(f ? C_PANEL : C_PANEL2));
          gx_text_c(bx + 16, y + (HROW_H - 6) / 2 - 8, S_BODY, RGB(C_DIM), "\xc3\x97");
-@@ -1544,7 +1546,7 @@ static void bot_downloads(void)
+@@ -1540,11 +1543,13 @@ static void bot_downloads(void)
+             if(retry>0)snprintf(desc,sizeof desc,"Ep %s / Retrying in %ds...",e->ep,retry);
+             else if(g_qpercent>=100)snprintf(desc,sizeof desc,"Ep %s / Finalizing...",e->ep);
+             else if(g_qpercent>=0)snprintf(desc,sizeof desc,"Ep %s / %d%% / %.2f MB/s",e->ep,g_qpercent,g_qspeed/1000000.0);
+-            else snprintf(desc,sizeof desc,"Ep %s / Finding stream...",e->ep);
++            else if(__atomic_load_n(&g_qjob.phase,__ATOMIC_ACQUIRE))snprintf(desc,sizeof desc,"Ep %s / Opening video...",e->ep);
++            else if(ani_probe_of)snprintf(desc,sizeof desc,"Ep %s / Checking server %d of %d (%ds)",e->ep,ani_probe_at,ani_probe_of,(int)((now_ms()-g_qstart)/1000));
++            else snprintf(desc,sizeof desc,"Ep %s / Asking the site... (%ds)",e->ep,(int)((now_ms()-g_qstart)/1000));
              gx_rect(20,y+HROW_H-11,BOT_W-76,3,RGB(C_BG));
              if(g_qpercent>0)gx_rect(20,y+HROW_H-11,(BOT_W-76)*g_qpercent/100.0f,3,RGB(C_ACC));
          }else snprintf(desc,sizeof desc,"Ep %s / %dp / %s",e->ep,g_queue[i].maxq,g_queue[i].failed?"Failed - A retry":g_qpaused?"Paused":"Queued");
@@ -891,7 +920,7 @@ index a9719c3..e1d6dc8 100644
          gx_circle(BOT_W-28,y+27,11,RGB(C_PANEL));
          gx_text_c(BOT_W-28,y+19,S_BODY,RGB(C_DIM),"X");
          hit(8,y,BOT_W-60,HROW_H-6,H_DL_PLAY,i);
-@@ -1595,7 +1597,7 @@ static void bot_settings(void)
+@@ -1595,7 +1600,7 @@ static void bot_settings(void)
              hit(x + 40, y, 44, 22, H_SET, i << 4 | 4);
              hit(x + 84, y, 40, 22, H_SET, i << 4 | 3);
              break;
@@ -900,7 +929,7 @@ index a9719c3..e1d6dc8 100644
          case ST_WIDE: seg2(x, y, 62, "400 px", "800 px", !g_wide, i); break;
          case ST_SUBSIZE: {
              char t[16];
-@@ -1611,7 +1613,7 @@ static void bot_settings(void)
+@@ -1611,7 +1616,7 @@ static void bot_settings(void)
          }
          case ST_PICS: seg2(x, y, 62, "On", "Off", g_pics, i); break;
          case ST_LOG: seg2(x, y, 62, "On", "Off", vp_debug, i); break;
@@ -909,7 +938,7 @@ index a9719c3..e1d6dc8 100644
          case ST_DLPAR: {
              char t[20];
              snprintf(t,sizeof t,"%d",g_dl_parallel);
-@@ -1647,9 +1649,9 @@ static void bot_show(void)
+@@ -1647,9 +1652,9 @@ static void bot_show(void)
              const episode_t *e = &g_eps[i];
              int sel = i == g_esel, seen = g_last_idx >= 0 && i <= g_last_idx;
              int availability = scan_value(i);
@@ -921,7 +950,7 @@ index a9719c3..e1d6dc8 100644
              gx_rrect(x, y, EP_W, EP_H, 6, bg);
              if (i == g_last_idx && !sel) gx_frame_rr(x, y, EP_W, EP_H, 6, 1.5f, RGB(C_ACC));
              u32 fg = availability == 0 || availability == 1 ? RGB(C_TEXT) :
-@@ -1660,7 +1662,7 @@ static void bot_show(void)
+@@ -1660,7 +1665,7 @@ static void bot_show(void)
              int saved=0;
              for(int j=0;j<g_ndownloads;j++)if(!strcmp(local.key,g_downloads[j].key)){saved=1;break;}
              if(saved||queue_find(&local)>=0)
@@ -930,7 +959,7 @@ index a9719c3..e1d6dc8 100644
              hit(x, y, EP_W, EP_H, H_EP, i);
          }
      } else if (g_show_st == 1) {
-@@ -1744,7 +1746,7 @@ static void overlays(void)
+@@ -1744,7 +1749,7 @@ static void overlays(void)
          if (w > BOT_W - 20) w = BOT_W - 20;
          float x = (BOT_W - w) / 2, y = SCR_H - 40;
          gx_rrect(x - 1, y - 1, w + 2, 30, 15, RGB(g_toast_bad ? C_RED : C_ACC));
@@ -939,7 +968,7 @@ index a9719c3..e1d6dc8 100644
          gx_text_fit(x + 14, y + 6, S_SMALL, RGB(C_TEXT), g_toast, w - 28);
          g_anim = 1;
      } else g_toast[0] = 0;
-@@ -1840,7 +1842,7 @@ static void render(void)
+@@ -1840,7 +1845,7 @@ static void render(void)
              }
              top_empty("Downloads",e->title,note);
              if (download_power_held())
@@ -1179,36 +1208,97 @@ index d6ed6f4..519ce04 100644
  }
  #endif
 diff --git a/src/scrape.c b/src/scrape.c
-index e5b8ae8..9a8845b 100644
+index e5b8ae8..be15155 100644
 --- a/src/scrape.c
 +++ b/src/scrape.c
-@@ -833,3 +833,18 @@ done:
+@@ -757,6 +757,9 @@ static int master_fit(const char *m3u, int maxq, int *wout)
+     return best;
+ }
+ 
++static int g_keep480;            /* set while the Old 3DS looks for 360p */
++static time_t g_low_until;         /* a 480p source was found: stop looking for better after this */
++volatile int ani_probe_at, ani_probe_of;
+ static int probe(source_t *s, int maxq, CURL *client)
+ {
+     if (!s->hls) return s->height == 0 ? 1 :
+@@ -772,6 +775,10 @@ static int probe(source_t *s, int maxq, CURL *client)
+         return -2;
+     }
+     int h = master_fit(m, maxq, &s->width);
++    if (g_keep480 && h <= 0 && size <= 65536) {
++        int w = 0, low = master_fit(m, 480, &w);
++        if (low > 0) { s->low480 = low; s->width = w; free(s->master); s->master = m; return h; }
++    }
+     if (h > 0 && size <= 65536) s->master = m;
+     else free(m);
+     return h;
+@@ -812,11 +819,19 @@ int ani_pick(source_t *v, int n, int maxq, char *err, size_t errlen)
+                     !strcmp(v[j].origin, s->origin))
+                     duplicate = 1;
+             if (duplicate) { s->height = -3; continue; }
++            if (g_keep480 && !s->hls && s->height > maxq && s->height <= 480) s->low480 = s->height;
+             if (!s->hls && s->height > maxq) s->height = -1;
+             if (!s->height) {
+                 if (probes == 8) { chosen = best >= 0 ? best : -2; goto done; }
++                ani_probe_at = i + 1;
++                ani_probe_of = n;
+                 s->height = probe(s, maxq, client);
+                 probes++;
++                if (g_keep480 && s->low480 && !g_low_until) g_low_until = time(NULL) + 15;
++                if (g_low_until && time(NULL) > g_low_until && s->height <= 0 && best < 0) {
++                    snprintf(err, errlen, "no 360p found in time");
++                    goto done;          /* chosen is -1: ani_pick_low takes the 480p one */
++                }
+             }
+             /* An over-limit variant does not rule out a compatible sibling. */
+             if (s->height == -1) continue;
+@@ -833,3 +848,29 @@ done:
      curl_easy_cleanup(client);
      return chosen;
  }
 +
 +/* The Old 3DS always wants 360p, but where a show only exists in 480p a slower picture beats none.
-+ * *maxq becomes the limit the returned source was found with. */
++ * The 480p sources seen on the way are remembered, so falling back costs no second round of
++ * requests. *maxq becomes the limit the returned source was found with. */
 +int ani_pick_low(source_t *v, int n, int *maxq, char *err, size_t errlen)
 +{
-+    int h[64], m = n < 64 ? n : 64;
-+    if (*maxq <= 360 || *maxq > 480) *maxq = 360;
-+    if (*maxq == 480) return ani_pick(v, n, 480, err, errlen);
-+    for (int i = 0; i < m; i++) h[i] = v[i].height;
-+    int k = ani_pick(v, n, 360, err, errlen);
-+    if (k != -1) return k;
-+    *maxq = 480;
-+    for (int i = 0; i < m; i++) if (v[i].height == -1) v[i].height = h[i] == -1 ? 0 : h[i];
++    if (*maxq != 480) {
++        *maxq = 360;
++        g_keep480 = 1;
++        g_low_until = 0;
++        for (int i = 0; i < n; i++)
++            if (v[i].low480 && v[i].height == -1) g_low_until = time(NULL) + 15;
++        int k = ani_pick(v, n, 360, err, errlen);
++        g_keep480 = 0;
++        g_low_until = 0;
++        if (k != -1) return k;
++        *maxq = 480;
++    }
++    for (int group = 0; group < 4; group++)
++        for (int i = 0; i < n; i++)
++            if (v[i].low480 && v[i].height == -1 && source_group(&v[i]) == group) {
++                v[i].height = v[i].low480;
++                return i;
++            }
 +    return ani_pick(v, n, 480, err, errlen);
 +}
 diff --git a/src/scrape.h b/src/scrape.h
-index e5a54cd..272a2ee 100644
+index e5a54cd..8a3e94b 100644
 --- a/src/scrape.h
 +++ b/src/scrape.h
-@@ -103,4 +103,5 @@ int ani_episode_subtitle(CURL *worker, const char *id, const char *ep, const cha
+@@ -71,6 +71,7 @@ typedef struct {
+     int height;          /* set by ani_pick: 0 not checked, >0 best fitting variant, -1 none fits, -2 failed;
+                           * the caller sets -3 when playback failed, so the next ani_pick skips it */
+     int width;
++    int low480;          /* Old 3DS: 480 when there is no 360p but this one has 480p (master is kept) */
+ } source_t;
+ 
+ /* the site's home page */
+@@ -103,4 +104,6 @@ int ani_episode_subtitle(CURL *worker, const char *id, const char *ep, const cha
                           subtitle_language_t *seen, int *nseen, int cap);
  /* -2 means that eight further requests were checked and more remain. */
  int ani_pick(source_t *v, int n, int maxq, char *err, size_t errlen);
++extern volatile int ani_probe_at, ani_probe_of;   /* progress of the search, for the display */
 +int ani_pick_low(source_t *v, int n, int *maxq, char *err, size_t errlen);   /* Old 3DS */
  #endif
 diff --git a/vp/playback_sync.h b/vp/playback_sync.h
@@ -1231,10 +1321,10 @@ index 5e9cd43..1d6b980 100644
  #endif
 diff --git a/vp/swdec.c b/vp/swdec.c
 new file mode 100644
-index 0000000..b18fbc2
+index 0000000..38d3b5f
 --- /dev/null
 +++ b/vp/swdec.c
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,197 @@
 +/* see swdec.h */
 +#include <stdlib.h>
 +#include <string.h>
@@ -1365,6 +1455,8 @@ index 0000000..b18fbc2
 +
 +void swdec_close(swdec *d)
 +{
++    /* give core 1 back: what stays reserved here is lost to Wi-Fi after the player has closed */
++    if (g_share) { APT_SetAppCpuTimeLimit(5); g_share = 0; }
 +    if (d->ctx) avcodec_free_context(&d->ctx);
 +    if (d->frame) av_frame_free(&d->frame);
 +    if (d->y2r_ok) {
